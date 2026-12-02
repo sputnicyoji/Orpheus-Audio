@@ -859,7 +859,7 @@ namespace Orpheus.Audio.Tests
 
             private static AudioMixer ConfigureValidationMixer(OrpheusAudioSettings settings)
             {
-                var mixer = Resources.Load<AudioMixer>("OrpheusAudioTest");
+                var mixer = OrpheusAudioTestMixer.Load();
                 Assert.That(mixer, Is.Not.Null);
                 SetField(settings, "_mixer", mixer);
                 SetField(settings, "_master", GetOnlyGroup(mixer, "Master"));

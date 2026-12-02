@@ -61,6 +61,7 @@ namespace Orpheus.Audio
         private readonly OrpheusAudioRuntimeHost _runtimeHost;
         private readonly OrpheusAudioSourceBank _sourceBank;
         private readonly AudioSource[] _ownedSources;
+        private readonly Transform[] _transient3DTransforms;
         private readonly OrpheusAudioSettings _settings;
         private readonly OrpheusRuntimeCatalogSnapshot _catalogSnapshot;
         private readonly OrpheusAudioCategoryRoutes _categoryRoutes;
@@ -164,6 +165,7 @@ namespace Orpheus.Audio
             _activeLoadEntryIndices = new int[catalogEntryCount];
             _loadEntryActivePositions = new int[catalogEntryCount];
             _transient3DSlots = new OrpheusOneShotSlot[OrpheusAudioSourceBank.Transient3DCount];
+            _transient3DTransforms = new Transform[_transient3DSlots.Length];
             _transient2DSlots = new OrpheusOneShotSlot[OrpheusAudioSourceBank.Transient2DCount];
             _lastAcceptedRealtime = new double[catalogEntryCount];
             _shuffleOrder = new byte[context.CatalogSnapshot.FlattenedClipCount];
@@ -184,6 +186,8 @@ namespace Orpheus.Audio
             }
             for (var slotIndex = 0; slotIndex < OrpheusAudioSourceBank.Transient3DCount; slotIndex++)
             {
+                // Retain the managed wrapper for the lifetime of the captured source bank.
+                _transient3DTransforms[slotIndex] = GetTransient3DSource(slotIndex).transform;
                 _transient3DExecutionStates[slotIndex].Clear();
             }
             for (var slotIndex = 0; slotIndex < OrpheusAudioSourceBank.Transient2DCount; slotIndex++)

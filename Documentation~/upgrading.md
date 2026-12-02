@@ -34,6 +34,18 @@ Tests/Baselines/GeneratedKeys.v1.golden.cs.txt
 
 Do not rewrite package-owned serialized fields through reflection.
 
+## `0.3.5` to `0.3.6`
+
+Player builds no longer include `OrpheusAudioTest.mixer`. The PlayMode test
+fixture mixer moved out of a package `Resources` folder, so Unity stops packing
+it into every consuming Host build. Transient 3D playback also caches each
+source `Transform` once per session instead of reading it on every play. Public
+API, serialized asset ABI, generated-key shape, Runtime behavior, and platform
+support do not change.
+
+No asset migration or key regeneration is required. Reimported Package Manager
+samples appear under the versioned `0.3.6` sample directory.
+
 ## `0.3.4` to `0.3.5`
 
 This is a package-metadata-only upgrade. It removes the package-root `.meta`

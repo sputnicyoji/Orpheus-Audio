@@ -10,7 +10,7 @@ namespace Orpheus.Audio.Editor.Tests
     internal static class OrpheusAudioEditorTestAssets
     {
         internal const string MixerPath =
-            "Packages/com.orpheus.audio/Tests/Fixtures/Resources/OrpheusAudioTest.mixer";
+            "Packages/com.orpheus.audio/Tests/Fixtures/OrpheusAudioTest.mixer";
         internal const string EmptyScenePath =
             "Packages/com.orpheus.audio/Tests/EditMode/Editor/Fixtures/EmptyListener.unity";
 
