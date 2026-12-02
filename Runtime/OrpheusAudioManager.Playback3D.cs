@@ -147,6 +147,7 @@ namespace Orpheus.Audio
 
                 if (!TryConfigureTransient3DSource(
                     source,
+                    _transient3DTransforms[slotIndex],
                     route,
                     clip,
                     volume,
@@ -177,6 +178,7 @@ namespace Orpheus.Audio
 
         private static bool TryConfigureTransient3DSource(
             AudioSource source,
+            Transform sourceTransform,
             AudioMixerGroup route,
             AudioClip clip,
             float volume,
@@ -192,7 +194,7 @@ namespace Orpheus.Audio
             }
 
             OrpheusAudioSourceNormalizer.Normalize(source);
-            source.transform.position = new Vector3(position.X, position.Y, position.Z);
+            sourceTransform.position = new Vector3(position.X, position.Y, position.Z);
             source.clip = clip;
             source.outputAudioMixerGroup = route;
             source.volume = volume;
@@ -360,6 +362,7 @@ namespace Orpheus.Audio
                 var pendingPosition = slot.PendingPosition;
                 if (!TryConfigureTransient3DSource(
                     source,
+                    _transient3DTransforms[slotIndex],
                     route,
                     executionState.PendingClip,
                     executionState.PendingVolume,
@@ -449,13 +452,13 @@ namespace Orpheus.Audio
 
                 try
                 {
-                    if (!TryGetTransient3DSourceOrFailClosed(slotIndex, out var source))
+                    if (!TryGetTransient3DSourceOrFailClosed(slotIndex, out _))
                     {
                         return;
                     }
 
                     var position = slot.Position;
-                    source.transform.position = new Vector3(position.X, position.Y, position.Z);
+                    _transient3DTransforms[slotIndex].position = new Vector3(position.X, position.Y, position.Z);
                 }
                 catch (Exception exception) when (!IsCatastrophic(exception))
                 {

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-02
+
+- Moved the PlayMode test fixture mixer out of `Tests/Fixtures/Resources`, so
+  Host player builds no longer ship `OrpheusAudioTest.mixer`. Tests now load it
+  through the Editor asset database.
+- Cached the Transient 3D source `Transform` references for the session,
+  removing a per-play `AudioSource.transform` lookup on the 3D path.
+- Kept public API, serialized asset ABI, generated-key shape, runtime
+  behavior, and every platform support claim unchanged.
+
 ## [0.3.5] - 2026-09-28
 
 - Removed the package-root `Documentation~.meta` and `Samples~.meta` files.
