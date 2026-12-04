@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Orpheus.Audio.Core;
 using UnityEditor;
+using UnityEngine;
 
 namespace Orpheus.Audio.Editor
 {
@@ -69,6 +70,19 @@ namespace Orpheus.Audio.Editor
             return IsCurrent(manifest, ProductionPaths);
         }
 
+        internal static string ResolveProjectFilesystemPath(string path)
+        {
+            if (string.IsNullOrEmpty(path) || Path.IsPathRooted(path))
+            {
+                return path;
+            }
+
+            var dataPathParent = Directory.GetParent(Application.dataPath);
+            return dataPathParent == null
+                ? path
+                : Path.Combine(dataPathParent.FullName, path);
+        }
+
         internal static bool IsCurrent(
             OrpheusAudioKeyManifest manifest,
             OrpheusAudioTypedKeyProjectionPaths paths)
@@ -78,9 +92,11 @@ namespace Orpheus.Audio.Editor
                 return false;
             }
 
-            return File.Exists(paths.AssemblyPath) && File.Exists(paths.SourcePath) &&
-                   NormalizeNewlines(File.ReadAllText(paths.AssemblyPath)) == ExpectedAssembly &&
-                   NormalizeNewlines(File.ReadAllText(paths.SourcePath)) == expectedSource;
+            var assemblyPath = ResolveProjectFilesystemPath(paths.AssemblyPath);
+            var sourcePath = ResolveProjectFilesystemPath(paths.SourcePath);
+            return File.Exists(assemblyPath) && File.Exists(sourcePath) &&
+                   NormalizeNewlines(File.ReadAllText(assemblyPath)) == ExpectedAssembly &&
+                   NormalizeNewlines(File.ReadAllText(sourcePath)) == expectedSource;
         }
 
         internal static bool TryGenerate(OrpheusAudioKeyManifest manifest)
@@ -91,9 +107,9 @@ namespace Orpheus.Audio.Editor
             }
 
             var paths = ProductionPaths;
-            Directory.CreateDirectory(paths.OutputDirectory);
-            WriteIfChanged(paths.AssemblyPath, ExpectedAssembly);
-            WriteIfChanged(paths.SourcePath, source);
+            Directory.CreateDirectory(ResolveProjectFilesystemPath(paths.OutputDirectory));
+            WriteIfChanged(ResolveProjectFilesystemPath(paths.AssemblyPath), ExpectedAssembly);
+            WriteIfChanged(ResolveProjectFilesystemPath(paths.SourcePath), source);
             AssetDatabase.Refresh();
             return true;
         }
@@ -102,9 +118,13 @@ namespace Orpheus.Audio.Editor
             string assemblyText,
             string sourceText)
         {
-            Directory.CreateDirectory(OutputDirectory);
-            WriteIfChanged(AssemblyPath, assemblyText ?? string.Empty);
-            WriteIfChanged(SourcePath, sourceText ?? string.Empty);
+            Directory.CreateDirectory(ResolveProjectFilesystemPath(OutputDirectory));
+            WriteIfChanged(
+                ResolveProjectFilesystemPath(AssemblyPath),
+                assemblyText ?? string.Empty);
+            WriteIfChanged(
+                ResolveProjectFilesystemPath(SourcePath),
+                sourceText ?? string.Empty);
         }
 
         private static bool AreValid(OrpheusAudioKeyManifestEntryValue[] entries)

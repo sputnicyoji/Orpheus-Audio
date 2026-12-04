@@ -15,6 +15,7 @@ namespace Orpheus.Audio
         internal float FadeElapsed;
         internal int PendingEntryIndex;
         internal uint PendingGeneration;
+        internal int UnchargedTickFrame;
 
         internal void SetPending(
             AudioClip clip,
@@ -303,6 +304,8 @@ namespace Orpheus.Audio
                     entry.Policy.Voice.Priority,
                     logicalDuration);
                 _transient2DExecutionStates[slotIndex].BaseVolume = volume;
+                _transient2DExecutionStates[slotIndex].UnchargedTickFrame =
+                    GetUnchargedTickFrame();
                 _transient2DActiveCount++;
                 _lastAcceptedRealtime[entryIndex] = _lastRealtime;
             }
@@ -351,7 +354,9 @@ namespace Orpheus.Audio
                     continue;
                 }
 
-                if (!_transient2DSlots[slotIndex].Advance(activeDelta))
+                if (!_transient2DSlots[slotIndex].Advance(GetOneShotActiveDelta(
+                        _transient2DExecutionStates[slotIndex].UnchargedTickFrame,
+                        activeDelta)))
                 {
                     continue;
                 }
@@ -374,6 +379,24 @@ namespace Orpheus.Audio
                     return;
                 }
             }
+        }
+
+        // Time.frameCount is never negative.
+        private const int NoTickFrame = -1;
+
+        // A request that runs before this frame's Tick, such as from a script ordered
+        // before the Runtime Host, did not play during that Tick's delta.
+        private int GetUnchargedTickFrame()
+        {
+            var frame = _runtimeHost.ReadFrame();
+            return frame == _lastTickFrame ? NoTickFrame : frame;
+        }
+
+        private float GetOneShotActiveDelta(int unchargedTickFrame, float activeDelta)
+        {
+            return _isFirstTickOfFrame && unchargedTickFrame == _lastTickFrame
+                ? 0f
+                : activeDelta;
         }
 
         private void ScheduleTransient2DReplacement(
@@ -490,7 +513,8 @@ namespace Orpheus.Audio
                     entry);
                 source.Play();
                 _transient2DSlots[slotIndex].StartPending(
-                    executionState.PendingDuration);
+                    executionState.PendingDuration,
+                    executionState.FadeElapsed);
                 executionState.BaseVolume = executionState.PendingVolume;
                 executionState.ClearPending();
                 _fadingCount--;

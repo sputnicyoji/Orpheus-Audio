@@ -9,21 +9,8 @@ namespace Orpheus.Audio.Core.Tests
         {
             OrpheusSuspensionReason.FocusLost,
             OrpheusSuspensionReason.ApplicationPaused,
-            OrpheusSuspensionReason.ListenerMissing
-        };
-
-        private static readonly byte[,] AssertedMasks =
-        {
-            { 1, 1, 3, 3, 5, 5, 7, 7 },
-            { 2, 3, 2, 3, 6, 7, 6, 7 },
-            { 4, 5, 6, 7, 4, 5, 6, 7 }
-        };
-
-        private static readonly byte[,] ClearedMasks =
-        {
-            { 0, 0, 2, 2, 4, 4, 6, 6 },
-            { 0, 1, 0, 1, 4, 5, 4, 5 },
-            { 0, 1, 2, 3, 0, 1, 2, 3 }
+            OrpheusSuspensionReason.ListenerMissing,
+            OrpheusSuspensionReason.HostSuspended
         };
 
         [TestCase(true, true, OrpheusSuspensionReason.None)]
@@ -47,28 +34,32 @@ namespace Orpheus.Audio.Core.Tests
             Assert.That(
                 actual & OrpheusSuspensionReason.ApplicationPaused,
                 Is.EqualTo(OrpheusSuspensionReason.None));
+            Assert.That(
+                actual & OrpheusSuspensionReason.HostSuspended,
+                Is.EqualTo(OrpheusSuspensionReason.None));
             Assert.That((byte)actual, Is.InRange((byte)0, (byte)7));
         }
 
         [Test]
-        public void SetReason_IsIdempotentForEveryReasonAndAllEightMasks()
+        public void SetReason_IsIdempotentForEveryReasonAndAllSixteenMasks()
         {
             for (var reasonIndex = 0; reasonIndex < SingleReasons.Length; reasonIndex++)
             {
                 var reason = SingleReasons[reasonIndex];
-                for (var mask = 0; mask <= 7; mask++)
+                var bit = (byte)reason;
+                for (var mask = 0; mask <= 15; mask++)
                 {
                     var current = (OrpheusSuspensionReason)mask;
                     AssertUpdate(
                         current,
                         reason,
                         true,
-                        (OrpheusSuspensionReason)AssertedMasks[reasonIndex, mask]);
+                        (OrpheusSuspensionReason)(mask | bit));
                     AssertUpdate(
                         current,
                         reason,
                         false,
-                        (OrpheusSuspensionReason)ClearedMasks[reasonIndex, mask]);
+                        (OrpheusSuspensionReason)(mask & ~bit));
                 }
             }
         }
@@ -87,7 +78,10 @@ namespace Orpheus.Audio.Core.Tests
             OrpheusSuspensionReason.FocusLost |
             OrpheusSuspensionReason.ApplicationPaused |
             OrpheusSuspensionReason.ListenerMissing)]
-        [TestCase((OrpheusSuspensionReason)8)]
+        [TestCase(
+            OrpheusSuspensionReason.FocusLost |
+            OrpheusSuspensionReason.HostSuspended)]
+        [TestCase((OrpheusSuspensionReason)16)]
         [TestCase((OrpheusSuspensionReason)255)]
         public void SetReason_InvalidOrCombinedReasonDoesNotMutate(
             OrpheusSuspensionReason invalidReason)
@@ -99,8 +93,8 @@ namespace Orpheus.Audio.Core.Tests
             AssertRejectedUpdate(current, invalidReason, false);
         }
 
-        [TestCase((OrpheusSuspensionReason)8)]
-        [TestCase((OrpheusSuspensionReason)9)]
+        [TestCase((OrpheusSuspensionReason)16)]
+        [TestCase((OrpheusSuspensionReason)17)]
         [TestCase((OrpheusSuspensionReason)255)]
         public void SetReason_InvalidStoredMaskDoesNotMutate(
             OrpheusSuspensionReason invalidCurrent)
@@ -178,7 +172,7 @@ namespace Orpheus.Audio.Core.Tests
                     OrpheusSuspensionReason.None),
                 Is.True);
 
-            for (var mask = 1; mask <= 7; mask++)
+            for (var mask = 1; mask <= 15; mask++)
             {
                 var reasons = (OrpheusSuspensionReason)mask;
                 Assert.That(
@@ -189,12 +183,41 @@ namespace Orpheus.Audio.Core.Tests
 
             Assert.That(
                 OrpheusAudioSuspensionPolicy.IsValidStoredMask(
-                    (OrpheusSuspensionReason)8),
+                    (OrpheusSuspensionReason)16),
                 Is.False);
             Assert.That(
                 OrpheusAudioSuspensionPolicy.IsValidStoredMask(
                     (OrpheusSuspensionReason)255),
                 Is.False);
+
+            var hostEnter = OrpheusAudioSuspensionPolicy.Reduce(
+                OrpheusSuspensionReason.None,
+                OrpheusSuspensionReason.HostSuspended,
+                true);
+            AssertDecision(
+                hostEnter,
+                OrpheusSuspensionReason.HostSuspended,
+                OrpheusSuspensionTransition.EnterSuspended,
+                true);
+            var hostWithFocus = OrpheusAudioSuspensionPolicy.Reduce(
+                hostEnter.Reasons,
+                OrpheusSuspensionReason.FocusLost,
+                true);
+            AssertDecision(
+                hostWithFocus,
+                OrpheusSuspensionReason.FocusLost |
+                OrpheusSuspensionReason.HostSuspended,
+                OrpheusSuspensionTransition.RemainSuspended,
+                true);
+            var hostExit = OrpheusAudioSuspensionPolicy.Reduce(
+                hostEnter.Reasons,
+                OrpheusSuspensionReason.HostSuspended,
+                false);
+            AssertDecision(
+                hostExit,
+                OrpheusSuspensionReason.None,
+                OrpheusSuspensionTransition.ExitSuspended,
+                true);
 
             var partialClear = OrpheusAudioSuspensionPolicy.Reduce(
                 OrpheusSuspensionReason.FocusLost |

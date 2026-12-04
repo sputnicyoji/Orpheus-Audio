@@ -1,7 +1,7 @@
 # API Reference
 
 This task-oriented reference covers the supported consumer owners in package
-`0.3.6`. The checked-in API baseline is the exhaustive signature contract.
+`0.4.0`. The checked-in API baseline is the exhaustive signature contract.
 All runtime calls are main-thread-only unless stated otherwise. Invalid calls
 reject deterministically and degrade to silence.
 
@@ -202,6 +202,7 @@ Invalid
 ```csharp
 public void ApplyProfile(OrpheusAudioProfileIntent intent);
 public void SetOverlay(OrpheusOverlay selector, bool enabled);
+public void SetHostSuspended(bool suspended);
 public void PlayLoop(OrpheusAudioKey key);
 public void StopLoop(OrpheusAudioKey key);
 public void StopAll(OrpheusBus bus);
@@ -213,6 +214,12 @@ BGM or no Profile Ambience.
 
 `SetOverlay` accepts exactly one selector: `Menu` or `Pause`. Do not combine
 flags in one call.
+
+`SetHostSuspended` lets the Host Composition Root assert or clear the
+`HostSuspended` flag in `OrpheusSuspensionReason` across platform audio
+interruptions or ad overlays without mutating User Gains or writing
+`AudioListener.pause`. It composes bitwise OR with `FocusLost`,
+`ApplicationPaused`, and `ListenerMissing`.
 
 `PlayLoop` and `StopLoop` address authored `GlobalLoop2D` Events. `StopAll` is
 a Host-only, Bus-scoped operation.
@@ -427,7 +434,7 @@ OrpheusTransportState:
   Invalid, Active, Suspended, Recovering, Disposed
 
 OrpheusSuspensionReason [Flags]:
-  None, FocusLost, ApplicationPaused, ListenerMissing
+  None, FocusLost, ApplicationPaused, ListenerMissing, HostSuspended
 
 OrpheusReadiness [Flags]:
   None, HostReady, BootstrapHydrated, ActivationReady, PlaybackReady
@@ -458,7 +465,7 @@ See [Diagnostics and Troubleshooting](diagnostics-and-troubleshooting.md).
 | `OrpheusAudioCatalog` | Explicit Event set bound to a Session |
 | `OrpheusAudioSettings` | Mixer, groups, snapshots, and durations |
 | `OrpheusAudioRuntimeHost` | Session carrier and tick owner |
-| `OrpheusAudioSourceBank` | Fixed 24-source physical bank |
+| `OrpheusAudioSourceBank` | Preauthored `20 + N`-source physical bank, `N` = `4..12` 2D transient Sources |
 | `OrpheusAudioKeyManifest` | Host Audio Key truth |
 | `OrpheusAudioValidationProfile` | One validated Host integration set |
 | `OrpheusAudioModuleRecipe` | Editor-only module grouping for generated Events |

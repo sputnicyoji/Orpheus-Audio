@@ -112,8 +112,8 @@ namespace Orpheus.Audio.Tests
                 Assert.That(fixture.BgmZero.clip, Is.Not.SameAs(c.GetClip(0)));
                 for (var sourceIndex = 0; sourceIndex < fixture.Sources.Length; sourceIndex++)
                 {
-                    if (sourceIndex != OrpheusAudioSourceBank.BgmOffset &&
-                        sourceIndex != OrpheusAudioSourceBank.BgmOffset + 1)
+                    if (sourceIndex != fixture.BgmOffset &&
+                        sourceIndex != fixture.BgmOffset + 1)
                     {
                         AssertNormalized(fixture.Sources[sourceIndex]);
                     }
@@ -655,8 +655,8 @@ namespace Orpheus.Audio.Tests
 
         private sealed partial class SessionFixture
         {
-            internal AudioSource BgmZero => Sources[OrpheusAudioSourceBank.BgmOffset];
-            internal AudioSource BgmOne => Sources[OrpheusAudioSourceBank.BgmOffset + 1];
+            internal AudioSource BgmZero => Sources[BgmOffset];
+            internal AudioSource BgmOne => Sources[BgmOffset + 1];
 
             internal OrpheusAudioEvent CreateBgmEvent(ushort key)
             {

@@ -626,6 +626,61 @@ namespace Orpheus.Audio.Editor.Tests
                 Is.Not.EqualTo(OrpheusAudioImportPolicyMismatch.None));
         }
 
+        [TestCase(
+            OrpheusPlaybackKind.OneShot2D,
+            OrpheusLoadPolicy.BootstrapTransient,
+            true,
+            false)]
+        [TestCase(
+            OrpheusPlaybackKind.OneShot2D,
+            OrpheusLoadPolicy.ExplicitTransient,
+            false,
+            true)]
+        [TestCase(
+            OrpheusPlaybackKind.Bgm,
+            OrpheusLoadPolicy.PersistentStream,
+            false,
+            true)]
+        public void ImporterTranslation_WebGLAcceptsCompressedInMemoryWhileOtherTargetsRejectIt(
+            object playbackKindValue,
+            object loadPolicyValue,
+            bool preloadAudioData,
+            bool loadInBackground)
+        {
+            var playbackKind = (OrpheusPlaybackKind)playbackKindValue;
+            var loadPolicy = (OrpheusLoadPolicy)loadPolicyValue;
+            var clip = CreateImportedClip("WebGlCompressed.wav");
+            ConfigureImporter(
+                clip,
+                AudioClipLoadType.CompressedInMemory,
+                preloadAudioData,
+                loadInBackground,
+                false);
+            var importer = (AudioImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(clip));
+
+            Assert.That(
+                OrpheusAudioValidator.EvaluateImporterPolicy(
+                    importer,
+                    playbackKind,
+                    loadPolicy,
+                    BuildTargetGroup.WebGL),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.None));
+            Assert.That(
+                OrpheusAudioValidator.EvaluateImporterPolicy(
+                    importer,
+                    playbackKind,
+                    loadPolicy,
+                    BuildTargetGroup.Standalone),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.LoadType));
+            Assert.That(
+                OrpheusAudioValidator.EvaluateImporterPolicy(
+                    importer,
+                    playbackKind,
+                    loadPolicy,
+                    BuildTargetGroup.Android),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.LoadType));
+        }
+
         private OrpheusAudioValidationProfile CreateProfile(
             bool enabled,
             OrpheusAudioSettings settings,

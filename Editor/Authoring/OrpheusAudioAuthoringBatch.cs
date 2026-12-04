@@ -235,7 +235,9 @@ namespace Orpheus.Audio.Editor
 
             return target == BuildTarget.StandaloneWindows ||
                    target == BuildTarget.StandaloneWindows64 ||
-                   target == BuildTarget.Android;
+                   target == BuildTarget.StandaloneOSX ||
+                   target == BuildTarget.Android ||
+                   target == BuildTarget.WebGL;
         }
 
         private static bool IsLowerGuid(string value)

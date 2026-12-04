@@ -1,7 +1,7 @@
 # Getting Started
 
 This path installs Orpheus, imports a valid Host, and plays one audible cue.
-Unity `2022.3.62f2c1` is the minimum. Exact Unity `6000.3.12f1` Windows Editor
+Unity `2022.3.62f2c1` is the minimum. Exact Unity `6000.3.13f1` Windows Editor
 automated compatibility is also verified.
 
 Git installation requires Git `2.14.0` or newer and the Git executable on the
@@ -31,7 +31,7 @@ Pinned Git revision:
 ```json
 {
   "dependencies": {
-    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.3.6"
+    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.4.0"
   }
 }
 ```
@@ -46,7 +46,7 @@ Manager resolution and script compilation finish.
 3. Open `Samples`.
 4. Import `Playable One Shot`.
 5. Open the imported
-   `Assets/Samples/Orpheus Audio/0.3.6/Playable One Shot` directory.
+   `Assets/Samples/Orpheus Audio/0.4.0/Playable One Shot` directory.
 
 Unity owns the imported copy. Package updates do not overwrite it.
 
@@ -106,11 +106,16 @@ OrpheusAudioBridge.Play(OrpheusAudioKeys.PlayableOneShot);
 
 Bind the bridge to the current Manager in the Composition Root. Unbind it with
 the expected Manager identity before disposal. Do not expose high-privilege
-state or lifecycle methods through gameplay bridges.
+state or lifecycle methods through gameplay bridges. When the Host handles
+external audio interruptions or ad overlays, call `manager.SetHostSuspended(bool)`
+from the Composition Root so Orpheus suspends and resumes transport cleanly
+without mutating player User Gains or `AudioListener.pause`.
 
 ## What the sample owns
 
-- one Runtime Host prefab and fixed 24-Source Bank;
+- one Runtime Host prefab and a 24-Source Bank (the default `N = 4` two-dimensional
+  transient Sources; see [Authoring and Validation](authoring-and-validation.md)
+  to author `4..12`);
 - one Host-owned Mixer and Settings asset;
 - one active Key Manifest entry;
 - one Bootstrap Transient 2D Audio Event;

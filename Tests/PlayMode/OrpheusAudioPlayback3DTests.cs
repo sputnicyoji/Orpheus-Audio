@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Reflection;
 using System.Threading;
 using NUnit.Framework;
 using Orpheus.Audio.Core;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Orpheus.Audio.Tests
 {
@@ -638,6 +640,44 @@ namespace Orpheus.Audio.Tests
                 Assert.That(diagnostics.Transient3DActiveCount, Is.Zero);
                 Assert.That(diagnostics.FadingCount, Is.Zero);
                 Assert.That(diagnostics.PendingCount, Is.Zero);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Tick_DoesNotCharge3DOneShotForFrameTimeBeforeItsRequest()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(
+                    fixture.CreateSpatialPlaybackEvent(238),
+                    fixture.CreateSpatialPlaybackEvent(239));
+                var manager = fixture.CreateReadyManager(out _);
+                // Drive Tick by hand so every frame delta is exact.
+                fixture.Host.enabled = false;
+                var realtime = Time.realtimeSinceStartupAsDouble;
+                manager.Tick(realtime, 0f);
+                manager.PlayAt(new OrpheusAudioKey(238), Vector3.zero);
+                yield return null;
+
+                // 239 is requested in the new frame before that frame's Tick; 238 was
+                // requested after the previous Tick, so it played through the delta.
+                manager.PlayAt(new OrpheusAudioKey(239), Vector3.zero);
+                manager.Tick(realtime + 1d, 1f);
+
+                Assert.That(manager.TryGetDiagnostics(out var afterLongFrame), Is.True);
+                Assert.That(afterLongFrame.Transient3DActiveCount, Is.EqualTo(1));
+                AssertNormalized(fixture.Sources[0]);
+                Assert.That(fixture.Sources[1].clip, Is.Not.Null);
+
+                manager.Tick(realtime + 1.5d, 0.5f);
+                Assert.That(manager.TryGetDiagnostics(out var beforeBoundary), Is.True);
+                Assert.That(beforeBoundary.Transient3DActiveCount, Is.EqualTo(1));
+
+                manager.Tick(realtime + 2d, 0.5f);
+                Assert.That(manager.TryGetDiagnostics(out var completed), Is.True);
+                Assert.That(completed.Transient3DActiveCount, Is.Zero);
+                AssertNormalized(fixture.Sources[1]);
                 DisposeBound(fixture, manager);
             }
         }

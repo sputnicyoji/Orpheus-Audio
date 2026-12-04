@@ -26,6 +26,7 @@ namespace Orpheus.Audio.Editor.Tests
                     typeof(Vector3)),
                 RequireMethod(typeof(OrpheusAudioManager), "PlayLoop", typeof(OrpheusAudioKey)),
                 RequireMethod(typeof(OrpheusAudioManager), "StopLoop", typeof(OrpheusAudioKey)),
+                RequireMethod(typeof(OrpheusAudioManager), "SetHostSuspended", typeof(bool)),
                 RequireMethod(typeof(OrpheusAudioBridge), "Bind", typeof(OrpheusAudioManager)),
                 RequireMethod(typeof(OrpheusAudioBridge), "Unbind", typeof(OrpheusAudioManager)),
                 RequireMethod(typeof(OrpheusAudioBridge), "Play", typeof(OrpheusAudioKey)),

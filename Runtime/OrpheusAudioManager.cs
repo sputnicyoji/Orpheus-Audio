@@ -61,6 +61,10 @@ namespace Orpheus.Audio
         private readonly OrpheusAudioRuntimeHost _runtimeHost;
         private readonly OrpheusAudioSourceBank _sourceBank;
         private readonly AudioSource[] _ownedSources;
+        // Persistent roles follow the 2D role, whose length is fixed per Session at capture.
+        private readonly int _bgmSourceOffset;
+        private readonly int _profileAmbienceSourceOffset;
+        private readonly int _globalLoopSourceOffset;
         private readonly Transform[] _transient3DTransforms;
         private readonly OrpheusAudioSettings _settings;
         private readonly OrpheusRuntimeCatalogSnapshot _catalogSnapshot;
@@ -138,6 +142,8 @@ namespace Orpheus.Audio
         private byte _pendingCount;
         private OrpheusXorshift32 _random;
         private bool _wasTransportActive;
+        private int _lastTickFrame = NoTickFrame;
+        private bool _isFirstTickOfFrame;
         private OrpheusRecoveryPendingReason _recoveryPendingReasons;
         private uint _recoveryGeneration;
         private uint _bgmRecoveryRetryGeneration;
@@ -152,6 +158,11 @@ namespace Orpheus.Audio
             _runtimeHost = context.RuntimeHost;
             _sourceBank = context.SourceBank;
             _ownedSources = context.OwnedSources;
+            var transient2DCount = _ownedSources.Length - OrpheusAudioSourceBank.FixedSourceCount;
+            _bgmSourceOffset = OrpheusAudioSourceBank.GetBgmOffset(transient2DCount);
+            _profileAmbienceSourceOffset =
+                OrpheusAudioSourceBank.GetProfileAmbienceOffset(transient2DCount);
+            _globalLoopSourceOffset = OrpheusAudioSourceBank.GetGlobalLoopOffset(transient2DCount);
             _settings = context.Settings;
             _catalogSnapshot = context.CatalogSnapshot;
             _categoryRoutes = context.Settings.CaptureCategoryRoutes();
@@ -166,7 +177,7 @@ namespace Orpheus.Audio
             _loadEntryActivePositions = new int[catalogEntryCount];
             _transient3DSlots = new OrpheusOneShotSlot[OrpheusAudioSourceBank.Transient3DCount];
             _transient3DTransforms = new Transform[_transient3DSlots.Length];
-            _transient2DSlots = new OrpheusOneShotSlot[OrpheusAudioSourceBank.Transient2DCount];
+            _transient2DSlots = new OrpheusOneShotSlot[transient2DCount];
             _lastAcceptedRealtime = new double[catalogEntryCount];
             _shuffleOrder = new byte[context.CatalogSnapshot.FlattenedClipCount];
             _shuffleCursors = new byte[catalogEntryCount];
@@ -174,8 +185,7 @@ namespace Orpheus.Audio
             _transient3DDistanceRatios = new double[OrpheusAudioSourceBank.Transient3DCount];
             _transient3DExecutionStates =
                 new OrpheusTransientExecutionState[OrpheusAudioSourceBank.Transient3DCount];
-            _transient2DExecutionStates =
-                new OrpheusTransientExecutionState[OrpheusAudioSourceBank.Transient2DCount];
+            _transient2DExecutionStates = new OrpheusTransientExecutionState[transient2DCount];
             _globalLoops = new OrpheusGlobalLoopEntryState[OrpheusAudioSourceBank.GlobalLoopCount];
             for (var entryIndex = 0; entryIndex < catalogEntryCount; entryIndex++)
             {
@@ -190,7 +200,7 @@ namespace Orpheus.Audio
                 _transient3DTransforms[slotIndex] = GetTransient3DSource(slotIndex).transform;
                 _transient3DExecutionStates[slotIndex].Clear();
             }
-            for (var slotIndex = 0; slotIndex < OrpheusAudioSourceBank.Transient2DCount; slotIndex++)
+            for (var slotIndex = 0; slotIndex < _transient2DExecutionStates.Length; slotIndex++)
             {
                 _transient2DExecutionStates[slotIndex].Clear();
             }
@@ -202,7 +212,7 @@ namespace Orpheus.Audio
             _userGains = context.InitialUserGains;
             _configuredRealVoiceLimit = context.Configuration.NumRealVoices;
             _configuredVirtualVoiceLimit = context.Configuration.NumVirtualVoices;
-            _voiceBudgetDegraded = context.Configuration.NumRealVoices < OrpheusAudioSourceBank.TotalSourceCount;
+            _voiceBudgetDegraded = context.Configuration.NumRealVoices < _ownedSources.Length;
             _bgmCrossfadeSeconds = context.Settings.BgmCrossfadeSeconds;
             _profileAmbienceCrossfadeSeconds = context.Settings.ProfileAmbienceCrossfadeSeconds;
             _snapshotTransitionSeconds = context.SnapshotTransitionSeconds;

@@ -491,6 +491,29 @@ namespace Orpheus.Audio
                 return;
             }
 
+            if (_suspensionReasons != OrpheusSuspensionReason.None)
+            {
+                var generation = _profileAmbienceDirector.Generation;
+                ReleaseProfileAmbienceSource(0, generation);
+                ReleaseProfileAmbienceSource(1, generation);
+                if (_lifecycle == OrpheusAudioLifecycle.Running &&
+                    OrpheusAudioPersistentDirectorPolicy.IsCurrentGeneration(
+                        generation,
+                        _profileAmbienceDirector.Generation))
+                {
+                    _profileAmbienceDirector.CurrentSourceIndex = -1;
+                    _profileAmbienceDirector.TargetSourceIndex = -1;
+                    _profileAmbienceDirector.TransitionStartGainZero = 0f;
+                    _profileAmbienceDirector.TransitionStartGainOne = 0f;
+                    _profileAmbienceDirector.TransitionElapsed = 0f;
+                    _profileAmbienceDirector.CrossfadeProgress = 0f;
+                    _profileAmbienceDirector.TransitionGeneration = 0u;
+                    _profileAmbienceDirector.Phase = OrpheusPersistentDirectorPhase.Idle;
+                }
+
+                return;
+            }
+
             CaptureProfileAmbienceTransitionStartGains();
             _profileAmbienceDirector.Phase = OrpheusPersistentDirectorPhase.Stopping;
             _profileAmbienceDirector.TransitionGeneration = _profileAmbienceDirector.Generation;
@@ -760,7 +783,7 @@ namespace Orpheus.Audio
 
         private AudioSource GetProfileAmbienceSource(int sourceIndex)
         {
-            return _ownedSources[OrpheusAudioSourceBank.ProfileAmbienceOffset + sourceIndex];
+            return _ownedSources[_profileAmbienceSourceOffset + sourceIndex];
         }
 
         private int FindFreeProfileAmbienceSourceIndex()

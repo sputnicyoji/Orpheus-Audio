@@ -89,6 +89,7 @@ E|Orpheus.Audio.Core.OrpheusRecoveryPendingReason|None=0
 E|Orpheus.Audio.Core.OrpheusRecoveryPendingReason|SelfResetNotification=2
 E|Orpheus.Audio.Core.OrpheusSuspensionReason|ApplicationPaused=2
 E|Orpheus.Audio.Core.OrpheusSuspensionReason|FocusLost=1
+E|Orpheus.Audio.Core.OrpheusSuspensionReason|HostSuspended=8
 E|Orpheus.Audio.Core.OrpheusSuspensionReason|ListenerMissing=4
 E|Orpheus.Audio.Core.OrpheusSuspensionReason|None=0
 E|Orpheus.Audio.Core.OrpheusTransportState|Active=1
@@ -267,6 +268,7 @@ M|Orpheus.Audio.OrpheusAudioManager.Play|instance|generic=0|params=0:key:Orpheus
 M|Orpheus.Audio.OrpheusAudioManager.Prepare|instance|generic=0|params=0:key:Orpheus.Audio.Core.OrpheusAudioKey|return=Orpheus.Audio.Core.OrpheusAudioPrepareResult
 M|Orpheus.Audio.OrpheusAudioManager.RemoveListener|instance|generic=0|params=0:expectedListener:UnityEngine.AudioListener|return=System.Boolean
 M|Orpheus.Audio.OrpheusAudioManager.ReplaceListener|instance|generic=0|params=0:expectedOldListener:UnityEngine.AudioListener,1:replacementListener:UnityEngine.AudioListener|return=System.Boolean
+M|Orpheus.Audio.OrpheusAudioManager.SetHostSuspended|instance|generic=0|params=0:suspended:System.Boolean|return=System.Void
 M|Orpheus.Audio.OrpheusAudioManager.SetOverlay|instance|generic=0|params=0:selector:Orpheus.Audio.Core.OrpheusOverlay,1:enabled:System.Boolean|return=System.Void
 M|Orpheus.Audio.OrpheusAudioManager.SetUserGain|instance|generic=0|params=0:bus:Orpheus.Audio.Core.OrpheusBus,1:linearGain:System.Single|return=System.Void
 M|Orpheus.Audio.OrpheusAudioManager.StopAll|instance|generic=0|params=0:bus:Orpheus.Audio.Core.OrpheusBus|return=System.Void

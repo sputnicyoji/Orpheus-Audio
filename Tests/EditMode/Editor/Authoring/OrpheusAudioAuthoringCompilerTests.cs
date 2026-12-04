@@ -290,6 +290,40 @@ namespace Orpheus.Audio.Editor.Tests
         }
 
         [Test]
+        public void Capture_WebGLAcceptsCompressedInMemoryWhileStandaloneRejectsIt()
+        {
+            var fixture = CreatePendingFixture();
+            var importer = (AudioImporter)AssetImporter.GetAtPath(
+                AssetDatabase.GetAssetPath(fixture.Clip));
+            var sample = importer.defaultSampleSettings;
+            sample.loadType = AudioClipLoadType.CompressedInMemory;
+            sample.preloadAudioData = true;
+            importer.defaultSampleSettings = sample;
+            importer.loadInBackground = false;
+            importer.forceToMono = false;
+            importer.SaveAndReimport();
+
+            Assert.That(
+                OrpheusAudioAuthoringCapture.TryCaptureDetailed(
+                    fixture.Profile,
+                    OrpheusAudioAuthoringCompileMode.Analyze,
+                    BuildTargetGroup.WebGL,
+                    new[] { fixture.Profile },
+                    out _,
+                    out _,
+                    out _,
+                    out var webglErrors),
+                Is.True,
+                Format(webglErrors));
+
+            AssertCaptureError(
+                fixture.Profile,
+                OrpheusAudioAuthoringCompileMode.Analyze,
+                new[] { fixture.Profile },
+                OrpheusAuthoringErrorCode.ImporterPolicyMismatch);
+        }
+
+        [Test]
         public void Compiler_RejectedAnalyzeWritesCanonicalErrorReport()
         {
             var fixture = CreatePendingFixture();

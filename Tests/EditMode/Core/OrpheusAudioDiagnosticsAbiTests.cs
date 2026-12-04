@@ -77,9 +77,10 @@ namespace Orpheus.Audio.Core.Tests
         {
             AssertByteEnum<OrpheusAudioLifecycle>(0, 1, 2, 3);
             AssertByteEnum<OrpheusTransportState>(0, 1, 2, 3, 4);
-            AssertByteEnum<OrpheusSuspensionReason>(0, 1, 2, 4);
+            AssertByteEnum<OrpheusSuspensionReason>(0, 1, 2, 4, 8);
             Assert.That((byte)(OrpheusSuspensionReason.FocusLost | OrpheusSuspensionReason.ApplicationPaused |
-                               OrpheusSuspensionReason.ListenerMissing), Is.EqualTo(7));
+                               OrpheusSuspensionReason.ListenerMissing |
+                               OrpheusSuspensionReason.HostSuspended), Is.EqualTo(15));
             AssertByteEnum<OrpheusReadiness>(0, 1, 2, 4, 8);
             AssertByteEnum<OrpheusEffectiveSnapshot>(0, 1, 2, 3, 4);
             AssertByteEnum<OrpheusRecoveryPendingReason>(0, 1, 2);

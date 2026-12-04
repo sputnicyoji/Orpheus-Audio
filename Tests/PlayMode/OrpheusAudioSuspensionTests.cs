@@ -760,6 +760,287 @@ namespace Orpheus.Audio.Tests
             }
         }
 
+        [Test]
+        public void StoppingPersistent_NormalizesStoppingDirectorsOnSuspensionAndStaysSilentOnResume()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetProfileDurations(0.8f, 0.4f, 0.2f);
+                var bgmA = fixture.CreatePlaybackEvent(
+                    490,
+                    OrpheusPlaybackKind.Bgm,
+                    OrpheusLoadPolicy.PersistentStream,
+                    volume: 0.7f,
+                    category: OrpheusCategory.Music);
+                var ambienceX = fixture.CreateProfileAmbienceEvent(491, volume: 0.6f);
+                fixture.SetEvents(bgmA, ambienceX);
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(PersistentIntent(1, OrpheusBaseState.Peace, 490, 491));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.8d, 0.8f);
+                Assert.That(fixture.BgmZero.clip, Is.SameAs(bgmA.GetClip(0)));
+                Assert.That(fixture.ProfileAmbienceZero.clip, Is.SameAs(ambienceX.GetClip(0)));
+
+                // Commit stop-to-silence so both persistent directors enter Stopping.
+                manager.ApplyProfile(PersistentIntent(2, OrpheusBaseState.Peace, 0, 0));
+                manager.Tick(realtime + 0.9d, 0.1f);
+                Assert.That(fixture.BgmZero.volume, Is.LessThan(0.7f));
+                Assert.That(fixture.ProfileAmbienceZero.volume, Is.LessThan(0.6f));
+
+                fixture.Host.HandleApplicationFocusChanged(false);
+
+                Assert.That(manager.TryGetDiagnostics(out var suspended), Is.True);
+                Assert.That(suspended.BgmActiveCount, Is.Zero);
+                Assert.That(suspended.CurrentBgmKey, Is.EqualTo(OrpheusAudioKey.Invalid));
+                Assert.That(suspended.ProfileAmbienceActiveCount, Is.Zero);
+                Assert.That(
+                    suspended.CurrentProfileAmbienceKey,
+                    Is.EqualTo(OrpheusAudioKey.Invalid));
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertNormalized(fixture.ProfileAmbienceZero);
+                AssertNormalized(fixture.ProfileAmbienceOne);
+
+                fixture.Host.HandleApplicationFocusChanged(true);
+                manager.Tick(realtime + 1.0d, 0f);
+                manager.Tick(realtime + 1.1d, 0.1f);
+
+                Assert.That(manager.TryGetDiagnostics(out var resumed), Is.True);
+                Assert.That(resumed.BgmActiveCount, Is.Zero);
+                Assert.That(resumed.ProfileAmbienceActiveCount, Is.Zero);
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertNormalized(fixture.ProfileAmbienceZero);
+                AssertNormalized(fixture.ProfileAmbienceOne);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void StoppingPersistent_ApplyInvalidWhileSuspendedNormalizesPausedDirectorsAndStaysSilentOnResume()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetProfileDurations(0.8f, 0.4f, 0.2f);
+                var bgmA = fixture.CreatePlaybackEvent(
+                    492,
+                    OrpheusPlaybackKind.Bgm,
+                    OrpheusLoadPolicy.PersistentStream,
+                    volume: 0.7f,
+                    category: OrpheusCategory.Music);
+                var ambienceX = fixture.CreateProfileAmbienceEvent(493, volume: 0.6f);
+                fixture.SetEvents(bgmA, ambienceX);
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(PersistentIntent(1, OrpheusBaseState.Peace, 492, 493));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.8d, 0.8f);
+
+                fixture.Host.HandleApplicationPauseChanged(true);
+                manager.ApplyProfile(PersistentIntent(2, OrpheusBaseState.Peace, 0, 0));
+
+                Assert.That(manager.TryGetDiagnostics(out var suspended), Is.True);
+                Assert.That(suspended.BgmActiveCount, Is.Zero);
+                Assert.That(suspended.ProfileAmbienceActiveCount, Is.Zero);
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.ProfileAmbienceZero);
+
+                fixture.Host.HandleApplicationPauseChanged(false);
+                manager.Tick(realtime + 1.0d, 0f);
+                manager.Tick(realtime + 1.1d, 0.1f);
+
+                Assert.That(manager.TryGetDiagnostics(out var resumed), Is.True);
+                Assert.That(resumed.BgmActiveCount, Is.Zero);
+                Assert.That(resumed.ProfileAmbienceActiveCount, Is.Zero);
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.ProfileAmbienceZero);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void SetHostSuspended_SuspendsAndResumesWithoutMutatingUserGainsOrAudioListenerPause()
+        {
+            var previousPause = AudioListener.pause;
+            try
+            {
+                using (var fixture = new SessionFixture())
+                {
+                    var oneShot = fixture.CreatePlaybackEvent(494);
+                    var bgm = fixture.CreateBgmEvent(495);
+                    var ambience = fixture.CreateProfileAmbienceEvent(496);
+                    var loop = fixture.CreateGlobalLoopEvent(497);
+                    fixture.SetEvents(oneShot, bgm, ambience, loop);
+                    var manager = fixture.CreateReadyManager(out _);
+                    manager.SetUserGain(OrpheusBus.Music, 0.35f);
+                    manager.SetUserGain(OrpheusBus.SfxUi, 0.45f);
+
+                    var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+                    manager.ApplyProfile(PersistentIntent(1, OrpheusBaseState.Peace, 495, 496));
+                    manager.PlayLoop(new OrpheusAudioKey(497));
+                    manager.Play(new OrpheusAudioKey(494));
+                    manager.Tick(realtime, 0f);
+                    manager.Tick(realtime + 0.4d, 0.4f);
+
+                    AudioListener.pause = false;
+                    manager.SetHostSuspended(true);
+                    manager.SetHostSuspended(true);
+
+                    AssertSuspension(manager, OrpheusSuspensionReason.HostSuspended);
+                    AssertTransientStateEmpty(manager, fixture);
+                    Assert.That(AudioListener.pause, Is.False);
+                    Assert.That(fixture.BgmZero.isPlaying, Is.False);
+                    Assert.That(fixture.ProfileAmbienceZero.isPlaying, Is.False);
+                    Assert.That(fixture.FindGlobalLoopSource(loop.GetClip(0)).isPlaying, Is.False);
+                    Assert.That(manager.TryGetUserGain(OrpheusBus.Music, out var musicGain), Is.True);
+                    Assert.That(musicGain, Is.EqualTo(0.35f));
+                    Assert.That(manager.TryGetUserGain(OrpheusBus.SfxUi, out var uiGain), Is.True);
+                    Assert.That(uiGain, Is.EqualTo(0.45f));
+
+                    manager.SetHostSuspended(false);
+                    manager.SetHostSuspended(false);
+
+                    Assert.That(manager.TryGetDiagnostics(out var resumed), Is.True);
+                    Assert.That(resumed.TransportState, Is.EqualTo(OrpheusTransportState.Active));
+                    Assert.That(resumed.SuspensionReasons, Is.EqualTo(OrpheusSuspensionReason.None));
+                    Assert.That(resumed.PlaybackReady, Is.True);
+                    Assert.That(fixture.BgmZero.isPlaying, Is.True);
+                    Assert.That(fixture.ProfileAmbienceZero.isPlaying, Is.True);
+                    Assert.That(fixture.FindGlobalLoopSource(loop.GetClip(0)).isPlaying, Is.True);
+                    Assert.That(manager.TryGetUserGain(OrpheusBus.Music, out musicGain), Is.True);
+                    Assert.That(musicGain, Is.EqualTo(0.35f));
+                    DisposeBound(fixture, manager);
+                }
+            }
+            finally
+            {
+                AudioListener.pause = previousPause;
+            }
+        }
+
+        [Test]
+        public void SetHostSuspended_ComposesWithSystemReasonsPreActivationThreadLifecycleAndZeroAlloc()
+        {
+            using (var preActiveFixture = new SessionFixture())
+            {
+                SetField(preActiveFixture.Host, "_hasStarted", true);
+                Assert.That(
+                    preActiveFixture.CreateWithInitialFocus(true, out var preManager).Success,
+                    Is.True);
+                Assert.That(preActiveFixture.Host.Bind(preManager), Is.True);
+                preManager.SetHostSuspended(true);
+
+                var listener = CreateListener(preActiveFixture, "IssueHostPreActiveListener");
+                Assert.That(preManager.BindListener(listener), Is.True);
+                Assert.That(
+                    preManager.CompleteHostReady(),
+                    Is.EqualTo(OrpheusCompleteHostReadyResult.Completed));
+                Assert.That(
+                    preManager.CompleteBootstrapHydration(preManager.CaptureBootstrapAuthority()),
+                    Is.True);
+
+                Assert.That(preManager.TryGetDiagnostics(out var barrierReady), Is.True);
+                Assert.That(barrierReady.ActivationReady, Is.True);
+                Assert.That(barrierReady.PlaybackReady, Is.False);
+                Assert.That(barrierReady.SuspensionReasons, Is.EqualTo(OrpheusSuspensionReason.HostSuspended));
+
+                preManager.SetHostSuspended(false);
+                Assert.That(preManager.TryGetDiagnostics(out var cleared), Is.True);
+                Assert.That(cleared.TransportState, Is.EqualTo(OrpheusTransportState.Active));
+                Assert.That(cleared.PlaybackReady, Is.True);
+                DisposeBound(preActiveFixture, preManager);
+            }
+
+            using (var fixture = new SessionFixture())
+            {
+                var bgm = fixture.CreateBgmEvent(498);
+                var oneShot = fixture.CreatePlaybackEvent(499);
+                fixture.SetEvents(bgm, oneShot);
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+                manager.ApplyProfile(PersistentIntent(1, OrpheusBaseState.Peace, 498, 0));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                // Bitmask composition with FocusLost and ApplicationPaused
+                fixture.Host.HandleApplicationFocusChanged(false);
+                manager.SetHostSuspended(true);
+                AssertSuspension(
+                    manager,
+                    OrpheusSuspensionReason.FocusLost | OrpheusSuspensionReason.HostSuspended);
+
+                fixture.Host.HandleApplicationFocusChanged(true);
+                AssertSuspension(manager, OrpheusSuspensionReason.HostSuspended);
+
+                fixture.Host.HandleApplicationPauseChanged(true);
+                manager.SetHostSuspended(false);
+                AssertSuspension(manager, OrpheusSuspensionReason.ApplicationPaused);
+
+                fixture.Host.HandleApplicationPauseChanged(false);
+                Assert.That(manager.TryGetDiagnostics(out var active), Is.True);
+                Assert.That(active.TransportState, Is.EqualTo(OrpheusTransportState.Active));
+                Assert.That(active.PlaybackReady, Is.True);
+
+                // Off-main-thread call increments WrongThreadRejected and does not suspend
+                Exception workerException = null;
+                var thread = new Thread(() =>
+                {
+                    try
+                    {
+                        manager.SetHostSuspended(true);
+                    }
+                    catch (Exception exception)
+                    {
+                        workerException = exception;
+                    }
+                });
+                thread.Start();
+                thread.Join();
+                Assert.That(workerException, Is.Null);
+                Assert.That(manager.TryGetDiagnostics(out var afterWorker), Is.True);
+                Assert.That(afterWorker.Counters.WrongThreadRejected, Is.EqualTo(1UL));
+                Assert.That(afterWorker.TransportState, Is.EqualTo(OrpheusTransportState.Active));
+
+                // Warmed zero-allocation toggling
+                fixture.Mixer.SuppressOperationOrder = true;
+                manager.SetHostSuspended(true);
+                manager.SetHostSuspended(false);
+                var beforeEnter = GC.GetAllocatedBytesForCurrentThread();
+                manager.SetHostSuspended(true);
+                var enterBytes = GC.GetAllocatedBytesForCurrentThread() - beforeEnter;
+                var beforeExit = GC.GetAllocatedBytesForCurrentThread();
+                manager.SetHostSuspended(false);
+                var exitBytes = GC.GetAllocatedBytesForCurrentThread() - beforeExit;
+                Assert.That(enterBytes, Is.Zero);
+                Assert.That(exitBytes, Is.Zero);
+
+                // Disposed no-op
+                DisposeBound(fixture, manager);
+                Assert.DoesNotThrow(() => manager.SetHostSuspended(true));
+                Assert.DoesNotThrow(() => manager.SetHostSuspended(false));
+            }
+
+            using (var disabledFixture = new SessionFixture())
+            {
+                var manager = disabledFixture.CreateReadyManager(out _);
+                disabledFixture.Mixer.TransitionFailureReason =
+                    OrpheusAudioDisableReason.SnapshotReferenceInvalid;
+                manager.SetOverlay(OrpheusOverlay.Menu, true);
+
+                Assert.That(manager.TryGetDiagnostics(out var disabled), Is.True);
+                Assert.That(disabled.Lifecycle, Is.EqualTo(OrpheusAudioLifecycle.Disabled));
+                Assert.DoesNotThrow(() => manager.SetHostSuspended(true));
+                Assert.DoesNotThrow(() => manager.SetHostSuspended(false));
+                Assert.That(manager.TryGetDiagnostics(out var afterDisabled), Is.True);
+                Assert.That(afterDisabled.Lifecycle, Is.EqualTo(OrpheusAudioLifecycle.Disabled));
+                Assert.That(afterDisabled.SuspensionReasons, Is.EqualTo(disabled.SuspensionReasons));
+                DisposeBound(disabledFixture, manager);
+            }
+        }
+
         private static void AssertSuspension(
             OrpheusAudioManager manager,
             OrpheusSuspensionReason expectedReasons)

@@ -167,6 +167,8 @@ namespace Orpheus.Audio
                     logicalDuration,
                     spatialState);
                 _transient3DExecutionStates[slotIndex].BaseVolume = volume;
+                _transient3DExecutionStates[slotIndex].UnchargedTickFrame =
+                    GetUnchargedTickFrame();
                 _transient3DActiveCount++;
                 _lastAcceptedRealtime[entryIndex] = _lastRealtime;
             }
@@ -227,7 +229,9 @@ namespace Orpheus.Audio
                     continue;
                 }
 
-                if (!_transient3DSlots[slotIndex].Advance(activeDelta))
+                if (!_transient3DSlots[slotIndex].Advance(GetOneShotActiveDelta(
+                        _transient3DExecutionStates[slotIndex].UnchargedTickFrame,
+                        activeDelta)))
                 {
                     continue;
                 }
@@ -375,7 +379,9 @@ namespace Orpheus.Audio
                 }
 
                 source.Play();
-                _transient3DSlots[slotIndex].StartPending(executionState.PendingDuration);
+                _transient3DSlots[slotIndex].StartPending(
+                    executionState.PendingDuration,
+                    executionState.FadeElapsed);
                 executionState.BaseVolume = executionState.PendingVolume;
                 executionState.ClearPending();
                 _fadingCount--;

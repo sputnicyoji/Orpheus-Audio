@@ -25,6 +25,11 @@ namespace Orpheus.Audio
             return Time.realtimeSinceStartupAsDouble;
         }
 
+        internal int ReadFrame()
+        {
+            return Time.frameCount;
+        }
+
         public bool Bind(OrpheusAudioManager manager)
         {
             if (manager == null)

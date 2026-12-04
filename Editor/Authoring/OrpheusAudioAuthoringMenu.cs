@@ -246,13 +246,20 @@ namespace Orpheus.Audio.Editor
             }
         }
 
+        internal static bool IsSupportedTargetGroup(
+            BuildTargetGroup targetGroup)
+        {
+            return targetGroup == BuildTargetGroup.Standalone ||
+                   targetGroup == BuildTargetGroup.Android ||
+                   targetGroup == BuildTargetGroup.WebGL;
+        }
+
         private static bool TryGetActiveTargetGroup(
             out BuildTargetGroup targetGroup)
         {
             targetGroup = BuildPipeline.GetBuildTargetGroup(
                 EditorUserBuildSettings.activeBuildTarget);
-            return targetGroup == BuildTargetGroup.Standalone ||
-                   targetGroup == BuildTargetGroup.Android;
+            return IsSupportedTargetGroup(targetGroup);
         }
 
         private static void AppendManifestSnapshot(

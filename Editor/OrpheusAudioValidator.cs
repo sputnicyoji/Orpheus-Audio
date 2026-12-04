@@ -154,7 +154,8 @@ namespace Orpheus.Audio.Editor
                     MapLoadType(sampleSettings.loadType),
                     sampleSettings.preloadAudioData,
                     importer.loadInBackground,
-                    importer.forceToMono);
+                    importer.forceToMono,
+                    allowCompressedInMemory: targetGroup == BuildTargetGroup.WebGL);
                 return OrpheusAudioImportPolicyEvaluator.Evaluate(values);
             }
             catch (Exception exception) when (!OrpheusAudioManager.IsCatastrophic(exception))
@@ -252,7 +253,11 @@ namespace Orpheus.Audio.Editor
             OrpheusAudioTypedKeyProjectionPaths paths,
             List<OrpheusAudioValidationError> errors)
         {
-            if (!File.Exists(paths.AssemblyPath) || !File.Exists(paths.SourcePath))
+            var assemblyPath =
+                OrpheusAudioTypedKeyProjection.ResolveProjectFilesystemPath(paths.AssemblyPath);
+            var sourcePath =
+                OrpheusAudioTypedKeyProjection.ResolveProjectFilesystemPath(paths.SourcePath);
+            if (!File.Exists(assemblyPath) || !File.Exists(sourcePath))
             {
                 Add(errors, OrpheusAudioValidationErrorCode.MissingTypedKeyProjection,
                     profilePath, paths.SourcePath);

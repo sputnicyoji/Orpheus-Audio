@@ -4,7 +4,7 @@ The Host Manifest, Audio Events, Catalog, Settings, Runtime Host prefab, and
 Listener Scenes form one validated authoring set. Runtime never scans the
 project to discover content.
 
-Public Contract v1 in package `0.3.6` freezes the serialized field identities
+Public Contract v1 in package `0.4.0` freezes the serialized field identities
 for these Host assets. Upgrade through the package changelog and migration
 guide. Do not rename fields or rewrite package assets through reflection.
 
@@ -103,7 +103,7 @@ Unity.exe -batchmode -nographics `
   -executeMethod Orpheus.Audio.Editor.OrpheusAudioAuthoringBatch.Run `
   -orpheusProfileGuid <lowercase-32-character-guid> `
   -orpheusMode <Analyze|Compile> `
-  -orpheusBuildTarget <StandaloneWindows|StandaloneWindows64|Android>
+  -orpheusBuildTarget <StandaloneWindows|StandaloneWindows64|StandaloneOSX|Android|WebGL>
 ```
 
 `-orpheusProfileGuid` is the lowercase 32-character asset GUID of the
@@ -275,6 +275,10 @@ All Events require:
 | `ExplicitTransient` | Decompress On Load | Off | On |
 | `PersistentStream` | Streaming | Off | On |
 
+On `BuildTargetGroup.WebGL`, `CompressedInMemory` is also accepted across all
+three Load Policies while keeping `Preload Audio Data`, `Load In Background`,
+and `OneShot3D` `Force To Mono` unchanged.
+
 `OneShot3D` additionally requires `Force To Mono`.
 
 ## Catalog
@@ -347,11 +351,12 @@ Experimental unless a later supported-device contract explicitly requires it.
 
 ## Runtime Host and Listener Scenes
 
-Start from the sample Runtime Host prefab. Its Source Bank has fixed roles:
+Start from the sample Runtime Host prefab. Its Source Bank has these roles, in
+this order:
 
 ```text
 OneShot3D_00 .. OneShot3D_11
-OneShot2D_00 .. OneShot2D_03
+OneShot2D_00 .. OneShot2D_{N-1}
 Bgm_00 .. Bgm_01
 ProfileAmbience_00 .. ProfileAmbience_01
 GlobalLoop_00 .. GlobalLoop_03
@@ -359,6 +364,29 @@ GlobalLoop_00 .. GlobalLoop_03
 
 Each leaf has exactly one `AudioSource`. Leave `playOnAwake` off, Clip empty,
 and Mixer route empty. Runtime normalizes and routes Owned Sources.
+
+`N` is the number of two-dimensional transient Sources: the length of the
+Source Bank's `_oneShot2D` array. It is `4` in both sample prefabs and may be
+`4..12`, so the bank holds `20 + N` Sources. Two of the `N` slots are reserved
+for `SfxUi`: non-UI `Play` requests may occupy at most `N - 2` of them. Every
+other role keeps its size. To add two-dimensional Sources:
+
+1. duplicate the last `OneShot2D_` leaf under the Source Bank;
+2. rename it to the next two-digit index, such as `OneShot2D_04`;
+3. append it to the Source Bank's `One Shot 2D` array (`_oneShot2D`), keeping
+   array order equal to the name order;
+4. run Validation Profile validation.
+
+`N` is captured when the Manager is created and stays fixed for that Session.
+A Host that needs a different `N` per platform uses a different Runtime Host
+prefab. `voiceBudgetDegraded` is true when the configured real voice count is
+below `20 + N`. The voices Orpheus needs are shared with any `AudioSource` the
+Host plays itself.
+
+Support boundary: `N = 4` keeps every platform claim and its evidence. `N` in
+`5..12` is covered by automated Editor tests only. It has no Windows
+Standalone, Android or Audio Profiler evidence, and WebGL and mini-game voice
+limits were not verified.
 
 List every supported Listener Scene explicitly in the Validation Profile.
 Orpheus never scans for a Listener.
@@ -403,7 +431,7 @@ Code | ProfilePath | AssetPath | event=<index> | related=<index> | detail=<value
 | `InvalidMixerUpdateMode`, `InvalidMixerGroupContract`, `InvalidMixerExposedParameterContract` | Use `UnscaledTime` and the exact hierarchy/parameter names above |
 | `InvalidMixerSnapshotContract`, `InvalidMixerSnapshotOverride`, `InvalidMixerAttenuation`, `InaudibleStateUi`, `UnsupportedMixerSerialization` | Restore the sample Mixer topology, finite `[-80,0] dB` overrides, and audible UI state |
 | `InvalidRuntimeHostPrefab`, `InvalidRuntimeHostCount`, `MissingSourceBank`, `InvalidSourceBankCount`, `MismatchedSourceBankReference` | Use one Runtime Host and its one serialized Source Bank |
-| `InvalidSourceBankRoleCount`, `MissingSourceBankLeaf`, `InvalidSourceBankLeafName`, `DuplicateSourceBankLeaf`, `SourceBankLeafOutsideBank` | Restore the exact 24 named role leaves |
+| `InvalidSourceBankRoleCount`, `MissingSourceBankLeaf`, `InvalidSourceBankLeafName`, `DuplicateSourceBankLeaf`, `SourceBankLeafOutsideBank` | Restore the `20 + N` named role leaves, with `N` in `4..12` |
 | `InvalidSourceBankLeafAudioSourceCount`, `UnexpectedSourceBankAudioSource`, `SourceBankPlayOnAwake`, `SourceBankPresetClip`, `SourceBankStaleRoute` | Keep one clean `AudioSource` on each expected leaf and no others |
 | `NullListenerScene`, `UnresolvedListenerScene`, `InvalidListenerSceneType`, `UnloadableListenerScene` | Assign a real loadable Scene asset containing the Host-selected Listener |
 | `InvalidAuthoringProfile`, `AuthoringEnrollmentIdentityMismatch`, `LostAuthoringOwnership` | Restore the assigned Authoring Profile and its accepted asset identity; pending enrollment must be explicitly accepted |

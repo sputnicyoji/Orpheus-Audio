@@ -29,7 +29,8 @@ namespace Orpheus.Audio.Core
             OrpheusAudioImportLoadType loadType,
             bool preloadAudioData,
             bool loadInBackground,
-            bool forceToMono)
+            bool forceToMono,
+            bool allowCompressedInMemory = false)
         {
             PlaybackKind = playbackKind;
             LoadPolicy = loadPolicy;
@@ -37,6 +38,7 @@ namespace Orpheus.Audio.Core
             PreloadAudioData = preloadAudioData;
             LoadInBackground = loadInBackground;
             ForceToMono = forceToMono;
+            AllowCompressedInMemory = allowCompressedInMemory;
         }
 
         internal OrpheusPlaybackKind PlaybackKind { get; }
@@ -45,6 +47,7 @@ namespace Orpheus.Audio.Core
         internal bool PreloadAudioData { get; }
         internal bool LoadInBackground { get; }
         internal bool ForceToMono { get; }
+        internal bool AllowCompressedInMemory { get; }
     }
 
     internal static class OrpheusAudioImportPolicyEvaluator
@@ -81,7 +84,10 @@ namespace Orpheus.Audio.Core
                     break;
             }
 
-            if (hasPolicyMatrix && values.LoadType != expectedLoadType)
+            var loadTypeValid = values.LoadType == expectedLoadType ||
+                                (values.AllowCompressedInMemory &&
+                                 values.LoadType == OrpheusAudioImportLoadType.CompressedInMemory);
+            if (hasPolicyMatrix && !loadTypeValid)
             {
                 mismatch |= OrpheusAudioImportPolicyMismatch.LoadType;
             }

@@ -241,7 +241,7 @@ namespace Orpheus.Audio.Tests
                     Assert.That(recovered.PendingCount, Is.Zero);
                     Assert.That(recovered.FadingCount, Is.Zero);
                     for (var sourceIndex = 0;
-                         sourceIndex < OrpheusAudioSourceBank.BgmOffset;
+                         sourceIndex < fixture.BgmOffset;
                          sourceIndex++)
                     {
                         AssertNormalized(fixture.Sources[sourceIndex]);
@@ -650,18 +650,18 @@ namespace Orpheus.Audio.Tests
             var transient2DCount = CountOccupiedSources(
                 fixture.Sources,
                 OrpheusAudioSourceBank.Transient2DOffset,
-                OrpheusAudioSourceBank.Transient2DCount);
+                fixture.Transient2DCount);
             var bgmCount = CountOccupiedSources(
                 fixture.Sources,
-                OrpheusAudioSourceBank.BgmOffset,
+                fixture.BgmOffset,
                 OrpheusAudioSourceBank.BgmCount);
             var profileAmbienceCount = CountOccupiedSources(
                 fixture.Sources,
-                OrpheusAudioSourceBank.ProfileAmbienceOffset,
+                fixture.ProfileAmbienceOffset,
                 OrpheusAudioSourceBank.ProfileAmbienceCount);
             var globalLoopCount = CountOccupiedSources(
                 fixture.Sources,
-                OrpheusAudioSourceBank.GlobalLoopOffset,
+                fixture.GlobalLoopOffset,
                 OrpheusAudioSourceBank.GlobalLoopCount);
 
             AssertObservedBankCount(
@@ -672,7 +672,7 @@ namespace Orpheus.Audio.Tests
             AssertObservedBankCount(
                 transient2DCount,
                 diagnostics.Transient2DActiveCount,
-                OrpheusAudioSourceBank.Transient2DCount,
+                fixture.Transient2DCount,
                 "Transient2D");
             AssertObservedBankCount(
                 bgmCount,

@@ -382,7 +382,7 @@ namespace Orpheus.Audio.Tests
                 manager.ApplyProfile(PersistentIntent(2, OrpheusBaseState.Peace, 632, 634));
                 manager.Tick(realtime + 0.01d, 0.01f);
                 manager.StopLoop(new OrpheusAudioKey(636));
-                SetOccupiedPersistentProgress(fixture.Sources, 1234);
+                SetOccupiedPersistentProgress(fixture, 1234);
 
                 fixture.Host.RecordAudioConfigurationChanged(true);
                 fixture.Host.ConsumePendingAudioConfigurationChanges();
@@ -405,7 +405,7 @@ namespace Orpheus.Audio.Tests
                 Assert.That(CountSourcesWithClip(fixture.Sources, latestAmbience.GetClip(0)), Is.EqualTo(1));
                 Assert.That(fixture.FindGlobalLoopSource(requestedLoop.GetClip(0)), Is.Not.Null);
                 Assert.That(fixture.FindGlobalLoopSourceOrNull(stoppedLoop.GetClip(0)), Is.Null);
-                AssertPersistentProgressWasNotRestored(fixture.Sources, 1234);
+                AssertPersistentProgressWasNotRestored(fixture, 1234);
                 DisposeBound(fixture, manager);
             }
         }
@@ -781,9 +781,10 @@ namespace Orpheus.Audio.Tests
             return count;
         }
 
-        private static void SetOccupiedPersistentProgress(AudioSource[] sources, int timeSamples)
+        private static void SetOccupiedPersistentProgress(SessionFixture fixture, int timeSamples)
         {
-            for (var sourceIndex = OrpheusAudioSourceBank.BgmOffset;
+            var sources = fixture.Sources;
+            for (var sourceIndex = fixture.BgmOffset;
                  sourceIndex < sources.Length;
                  sourceIndex++)
             {
@@ -795,10 +796,11 @@ namespace Orpheus.Audio.Tests
         }
 
         private static void AssertPersistentProgressWasNotRestored(
-            AudioSource[] sources,
+            SessionFixture fixture,
             int forbiddenTimeSamples)
         {
-            for (var sourceIndex = OrpheusAudioSourceBank.BgmOffset;
+            var sources = fixture.Sources;
+            for (var sourceIndex = fixture.BgmOffset;
                  sourceIndex < sources.Length;
                  sourceIndex++)
             {

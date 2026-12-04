@@ -189,6 +189,38 @@ namespace Orpheus.Audio.Core.Tests
                 Is.EqualTo(3));
         }
 
+        [TestCase(8)]
+        [TestCase(12)]
+        public void FindAdmissionSlot_Transient2DCapacity_ReservesTwoSlotsForUi(int bankLength)
+        {
+            var slots = new OrpheusOneShotSlot[bankLength];
+            var nonUiBound = bankLength - 2;
+            for (var slotIndex = 0; slotIndex < nonUiBound - 1; slotIndex++)
+            {
+                slots[slotIndex].Start(
+                    new OrpheusAudioKey((ushort)(slotIndex + 1)),
+                    OrpheusCategory.SfxWorld,
+                    200,
+                    1f);
+            }
+
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(slots, OrpheusCategory.SfxCombat, 100),
+                Is.EqualTo(nonUiBound - 1));
+            slots[nonUiBound - 1].Start(
+                new OrpheusAudioKey((ushort)nonUiBound),
+                OrpheusCategory.SfxCombat,
+                200,
+                1f);
+            Assert.That(OrpheusOneShotPolicy.CountProjectedNonUi(slots), Is.EqualTo(nonUiBound));
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(slots, OrpheusCategory.SfxWorld, 100),
+                Is.EqualTo(-1));
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(slots, OrpheusCategory.SfxUi, 100),
+                Is.EqualTo(nonUiBound));
+        }
+
         [Test]
         public void FindAdmissionSlot_UsesPendingCategoryForProjectedReservation()
         {
@@ -298,6 +330,89 @@ namespace Orpheus.Audio.Core.Tests
             Assert.That(slot.Advance(10f), Is.False);
         }
 
+        [Test]
+        public void StartPending_ReplacementBirthGrace_CarriesDeclickIntoBirthAgeOnly()
+        {
+            var key = new OrpheusAudioKey(9);
+            var slot = new OrpheusOneShotSlot();
+            slot.Start(new OrpheusAudioKey(8), OrpheusCategory.SfxCombat, 100, 1f);
+            slot.Advance(0.2f);
+            slot.ScheduleReplacement(key, OrpheusCategory.SfxCombat, 100);
+
+            slot.StartPending(1f, 0.02f);
+
+            Assert.That(slot.BirthAge, Is.EqualTo(0.02f).Within(1e-6f));
+            Assert.That(slot.ActiveElapsed, Is.Zero);
+
+            slot.Advance(0.025f);
+            Assert.That(slot.BirthAge, Is.EqualTo(0.045f).Within(1e-6f));
+            Assert.That(slot.ActiveElapsed, Is.EqualTo(0.025f).Within(1e-6f));
+
+            Assert.That(slot.Advance(0.974f), Is.False);
+            Assert.That(slot.Advance(0.002f), Is.True);
+
+            slot.Clear();
+            slot.Start(key, 1f);
+            Assert.That(slot.BirthAge, Is.Zero);
+        }
+
+        [Test]
+        public void FindSameKeyVictim_ReplacementBirthGrace_CountsFromAcceptance()
+        {
+            var key = new OrpheusAudioKey(9);
+            var slots = new OrpheusOneShotSlot[4];
+            StartReplacementAtBirthAge(ref slots[0], 9, OrpheusCategory.SfxCombat, 100, 0.02f, 0.025f);
+            StartAtAge(ref slots[1], 1, OrpheusCategory.SfxCombat, 100, 0.2f);
+            StartAtAge(ref slots[2], 2, OrpheusCategory.SfxCombat, 100, 0.2f);
+            StartAtAge(ref slots[3], 3, OrpheusCategory.SfxCombat, 100, 0.2f);
+
+            Assert.That(OrpheusOneShotPolicy.FindSameKeyVictim(slots, key), Is.EqualTo(-1));
+
+            slots[0].Advance(0.01f);
+            Assert.That(OrpheusOneShotPolicy.FindSameKeyVictim(slots, key), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void FindSameKeyVictim_ReplacementBirthGrace_SelectsOldestByBirthAge()
+        {
+            var slots = new OrpheusOneShotSlot[4];
+            StartAtAge(ref slots[0], 9, OrpheusCategory.SfxCombat, 100, 0.06f);
+            StartReplacementAtBirthAge(ref slots[1], 9, OrpheusCategory.SfxCombat, 100, 0.02f, 0.05f);
+
+            Assert.That(
+                OrpheusOneShotPolicy.FindSameKeyVictim(slots, new OrpheusAudioKey(9)),
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FindAdmissionSlot_ReplacementBirthGrace_UsesBirthAgeForEligibilityAndOrder()
+        {
+            var slots = new OrpheusOneShotSlot[4];
+            StartReplacementAtBirthAge(ref slots[0], 1, OrpheusCategory.SfxWorld, 200, 0.02f, 0.025f);
+            StartAtAge(ref slots[1], 2, OrpheusCategory.SfxWorld, 0, 0.2f);
+            StartAtAge(ref slots[2], 3, OrpheusCategory.SfxWorld, 0, 0.2f);
+            StartAtAge(ref slots[3], 4, OrpheusCategory.SfxWorld, 0, 0.2f);
+
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(slots, OrpheusCategory.SfxUi, 100),
+                Is.EqualTo(-1));
+
+            slots[0].Advance(0.01f);
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(slots, OrpheusCategory.SfxUi, 100),
+                Is.EqualTo(0));
+
+            var ordered = new OrpheusOneShotSlot[4];
+            StartAtAge(ref ordered[0], 1, OrpheusCategory.SfxWorld, 200, 0.06f);
+            StartReplacementAtBirthAge(ref ordered[1], 2, OrpheusCategory.SfxWorld, 200, 0.02f, 0.05f);
+            StartAtAge(ref ordered[2], 3, OrpheusCategory.SfxWorld, 0, 0.2f);
+            StartAtAge(ref ordered[3], 4, OrpheusCategory.SfxWorld, 0, 0.2f);
+
+            Assert.That(
+                OrpheusOneShotPolicy.FindAdmissionSlot(ordered, OrpheusCategory.SfxUi, 100),
+                Is.EqualTo(1));
+        }
+
         private static OrpheusOneShotAdmission AdvanceToLoad()
         {
             var admission = new OrpheusOneShotAdmission();
@@ -320,6 +435,20 @@ namespace Orpheus.Audio.Core.Tests
         {
             slot.Start(new OrpheusAudioKey(key), category, priority, 1f);
             slot.Advance(age);
+        }
+
+        private static void StartReplacementAtBirthAge(
+            ref OrpheusOneShotSlot slot,
+            ushort key,
+            OrpheusCategory category,
+            byte priority,
+            float declickElapsed,
+            float activeAge)
+        {
+            slot.Start(new OrpheusAudioKey(ushort.MaxValue), category, priority, 1f);
+            slot.ScheduleReplacement(new OrpheusAudioKey(key), category, priority);
+            slot.StartPending(1f, declickElapsed);
+            slot.Advance(activeAge);
         }
     }
 }

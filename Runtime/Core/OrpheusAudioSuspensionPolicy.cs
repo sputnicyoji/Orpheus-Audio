@@ -30,7 +30,8 @@ namespace Orpheus.Audio.Core
         private const byte ValidStoredMask =
             (byte)(OrpheusSuspensionReason.FocusLost |
             OrpheusSuspensionReason.ApplicationPaused |
-            OrpheusSuspensionReason.ListenerMissing);
+            OrpheusSuspensionReason.ListenerMissing |
+            OrpheusSuspensionReason.HostSuspended);
 
         internal static OrpheusSuspensionReason CreateInitialReasons(
             bool hasFocus,
@@ -97,6 +98,7 @@ namespace Orpheus.Audio.Core
                 case OrpheusSuspensionReason.FocusLost:
                 case OrpheusSuspensionReason.ApplicationPaused:
                 case OrpheusSuspensionReason.ListenerMissing:
+                case OrpheusSuspensionReason.HostSuspended:
                     return true;
                 default:
                     return false;

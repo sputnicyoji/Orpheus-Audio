@@ -9,7 +9,7 @@ namespace Orpheus.Audio.Tests
 {
     public sealed partial class OrpheusAudioSessionTests
     {
-        private const int Ticket20WrongThreadSurfaceCount = 36;
+        private const int Ticket20WrongThreadSurfaceCount = 37;
 
         [Test]
         public void Ticket20_MainThreadCoverageMatrix_ExercisesEveryCallableSurface()
@@ -75,6 +75,8 @@ namespace Orpheus.Audio.Tests
                             OrpheusAudioKey.Invalid,
                             OrpheusAudioKey.Invalid));
                         manager.SetOverlay(OrpheusOverlay.Menu, true);
+                        manager.SetHostSuspended(true);
+                        manager.SetHostSuspended(false);
                         manager.StopAll(OrpheusBus.SfxUi);
 
                         Assert.That(OrpheusAudioBridge.Bind(manager), Is.True);
@@ -194,6 +196,8 @@ namespace Orpheus.Audio.Tests
                             WrongThreadCall("Manager.ApplyProfile", () => manager.ApplyProfile(profile)),
                             WrongThreadCall("Manager.SetOverlay", () =>
                                 manager.SetOverlay(OrpheusOverlay.Menu, true)),
+                            WrongThreadCall("Manager.SetHostSuspended", () =>
+                                manager.SetHostSuspended(true)),
                             WrongThreadCall("Manager.StopAll", () =>
                                 manager.StopAll(OrpheusBus.Master)),
                             WrongThreadCall("Host.Bind", () =>
