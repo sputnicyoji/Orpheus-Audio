@@ -47,7 +47,7 @@ $script:OrpheusTextExtensions = [System.Collections.Generic.HashSet[string]]::ne
     [string[]]@(
         ".asmdef", ".asset", ".cs", ".gitattributes", ".gitignore", ".json",
         ".md", ".meta", ".mixer", ".prefab", ".ps1", ".psm1", ".shader",
-        ".txt", ".unity", ".uss", ".uxml", ".yaml", ".yml"
+        ".txt", ".unity", ".uss", ".uxml", ".xml", ".yaml", ".yml"
     ),
     [System.StringComparer]::OrdinalIgnoreCase
 )

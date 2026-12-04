@@ -41,6 +41,8 @@ namespace Orpheus.Audio.ContractConsumer
             OrpheusCompleteHostReadyResult hostReadyResult = manager.CompleteHostReady();
             manager.ApplyProfile(profile);
             manager.SetOverlay(OrpheusOverlay.Menu, true);
+            manager.SetHostSuspended(true);
+            manager.SetHostSuspended(false);
             OrpheusAudioPrepareResult prepareResult = manager.Prepare(key);
             OrpheusClipLoadState loadState = manager.GetLoadState(key);
             manager.Play(key);
@@ -119,7 +121,7 @@ namespace Orpheus.Audio.ContractConsumer
             _ = clipLoadState;
             _ = lifecycle;
             _ = transportState;
-            _ = suspensionReasons;
+            _ = suspensionReasons | OrpheusSuspensionReason.HostSuspended;
             _ = readiness;
             _ = effectiveSnapshot;
             _ = recoveryPendingReasons;

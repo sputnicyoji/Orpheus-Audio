@@ -45,7 +45,7 @@ namespace Orpheus.Audio.Tests
                 AssertLoopSource(fixture.FindGlobalLoopSource(world.GetClip(0)), "SFX_World_State");
                 AssertLoopSource(fixture.FindGlobalLoopSource(ui.GetClip(0)), "SFX_UI_State");
                 AssertLoopSource(fixture.FindGlobalLoopSource(ambience.GetClip(0)), "Ambience_State");
-                for (var sourceIndex = 0; sourceIndex < SessionFixture.FirstGlobalLoopSourceIndex; sourceIndex++)
+                for (var sourceIndex = 0; sourceIndex < fixture.FirstGlobalLoopSourceIndex; sourceIndex++)
                 {
                     AssertNormalized(fixture.Sources[sourceIndex]);
                 }
@@ -709,7 +709,7 @@ namespace Orpheus.Audio.Tests
 
         private sealed partial class SessionFixture
         {
-            internal const int FirstGlobalLoopSourceIndex = 20;
+            internal int FirstGlobalLoopSourceIndex => GlobalLoopOffset;
 
             internal AudioSource GlobalLoop(int index)
             {

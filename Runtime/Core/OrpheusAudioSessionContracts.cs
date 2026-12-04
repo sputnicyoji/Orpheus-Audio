@@ -25,7 +25,8 @@ namespace Orpheus.Audio.Core
         None = 0,
         FocusLost = 1,
         ApplicationPaused = 2,
-        ListenerMissing = 4
+        ListenerMissing = 4,
+        HostSuspended = 8
     }
 
     [Flags]

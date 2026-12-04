@@ -175,6 +175,59 @@ namespace Orpheus.Audio.Editor.Tests
         }
 
         [Test]
+        public void BatchAndMenu_AcceptStandaloneOSXAndWebGLWhileRejectingUnsupportedTargets()
+        {
+            var guid = new string('b', 32);
+            Assert.That(
+                OrpheusAudioAuthoringBatch.TryParseArguments(
+                    new[]
+                    {
+                        "-orpheusProfileGuid", guid,
+                        "-orpheusMode", "Analyze",
+                        "-orpheusBuildTarget", "StandaloneOSX"
+                    },
+                    out var osxRequest,
+                    out _),
+                Is.True);
+            Assert.That(osxRequest.BuildTarget, Is.EqualTo(BuildTarget.StandaloneOSX));
+
+            Assert.That(
+                OrpheusAudioAuthoringBatch.TryParseArguments(
+                    new[]
+                    {
+                        "-orpheusProfileGuid", guid,
+                        "-orpheusMode", "Compile",
+                        "-orpheusBuildTarget", "WebGL"
+                    },
+                    out var webglRequest,
+                    out _),
+                Is.True);
+            Assert.That(webglRequest.BuildTarget, Is.EqualTo(BuildTarget.WebGL));
+
+            AssertRejected(
+                "-orpheusProfileGuid", guid,
+                "-orpheusMode", "Analyze",
+                "-orpheusBuildTarget", "iOS");
+            AssertRejected(
+                "-orpheusProfileGuid", guid,
+                "-orpheusMode", "Analyze",
+                "-orpheusBuildTarget", "UnknownTarget");
+
+            Assert.That(
+                OrpheusAudioAuthoringMenu.IsSupportedTargetGroup(BuildTargetGroup.Standalone),
+                Is.True);
+            Assert.That(
+                OrpheusAudioAuthoringMenu.IsSupportedTargetGroup(BuildTargetGroup.Android),
+                Is.True);
+            Assert.That(
+                OrpheusAudioAuthoringMenu.IsSupportedTargetGroup(BuildTargetGroup.WebGL),
+                Is.True);
+            Assert.That(
+                OrpheusAudioAuthoringMenu.IsSupportedTargetGroup(BuildTargetGroup.iOS),
+                Is.False);
+        }
+
+        [Test]
         public void Batch_MapsOnlySuccessfulStatusesToZero()
         {
             Assert.That(

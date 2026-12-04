@@ -595,7 +595,7 @@ namespace Orpheus.Audio
 
         private AudioSource GetGlobalLoopSource(int slotIndex)
         {
-            return _ownedSources[OrpheusAudioSourceBank.GlobalLoopOffset + slotIndex];
+            return _ownedSources[_globalLoopSourceOffset + slotIndex];
         }
     }
 }

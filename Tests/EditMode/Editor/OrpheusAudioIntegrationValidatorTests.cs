@@ -84,6 +84,65 @@ namespace Orpheus.Audio.Editor.Tests
         }
 
         [Test]
+        public void RelativeProjectionAndSceneValidation_AnchorToProjectRootWhenWorkingDirectoryMoves()
+        {
+            var fixture = CreateFixture(BankDefect.None, true);
+            var originalDirectory = Directory.GetCurrentDirectory();
+            var resolvedProjectionDirectory = Path.GetFullPath(ProjectionPaths.OutputDirectory);
+            var externalDirectory = Path.Combine(
+                Path.GetTempPath(),
+                "OrpheusCwdProbe_" + Guid.NewGuid().ToString("N"));
+            var rootedProjectionDirectory = Path.Combine(externalDirectory, "RootedProjection");
+            Directory.CreateDirectory(externalDirectory);
+            try
+            {
+                Directory.SetCurrentDirectory(externalDirectory);
+                Assert.That(
+                    OrpheusAudioTypedKeyProjection.IsCurrent(fixture.Profile.KeyManifest, ProjectionPaths),
+                    Is.True);
+
+                var errors = Validate(fixture.Profile);
+                Assert.That(errors, Is.Empty);
+
+                Assert.That(
+                    OrpheusAudioTypedKeyProjection.TryCreateExpectedSource(
+                        fixture.Profile.KeyManifest, out var rootedSource, out _),
+                    Is.True);
+                Directory.CreateDirectory(rootedProjectionDirectory);
+                var rootedPaths = new OrpheusAudioTypedKeyProjectionPaths(rootedProjectionDirectory);
+                File.WriteAllText(
+                    rootedPaths.AssemblyPath,
+                    OrpheusAudioTypedKeyProjection.ExpectedAssembly);
+                File.WriteAllText(rootedPaths.SourcePath, rootedSource);
+                Assert.That(
+                    OrpheusAudioTypedKeyProjection.IsCurrent(fixture.Profile.KeyManifest, rootedPaths),
+                    Is.True);
+
+                if (Directory.Exists(resolvedProjectionDirectory))
+                {
+                    Directory.Delete(resolvedProjectionDirectory, true);
+                }
+
+                var missingErrors = Validate(fixture.Profile);
+                Assert.That(
+                    missingErrors.Select(error => error.Code),
+                    Does.Contain(OrpheusAudioValidationErrorCode.MissingTypedKeyProjection));
+                Assert.That(
+                    missingErrors.First(error =>
+                        error.Code == OrpheusAudioValidationErrorCode.MissingTypedKeyProjection).AssetPath,
+                    Is.EqualTo(ProjectionPaths.SourcePath));
+            }
+            finally
+            {
+                Directory.SetCurrentDirectory(originalDirectory);
+                if (Directory.Exists(externalDirectory))
+                {
+                    Directory.Delete(externalDirectory, true);
+                }
+            }
+        }
+
+        [Test]
         public void PendingAuthoringProfile_IsReadOnlyAndBlocksBuild()
         {
             var fixture = CreateFixture(BankDefect.None, true);
@@ -356,6 +415,30 @@ namespace Orpheus.Audio.Editor.Tests
             Assert.That(codes, Does.Contain(expected));
         }
 
+        [TestCase(4, false)]
+        [TestCase(12, false)]
+        [TestCase(3, true)]
+        [TestCase(13, true)]
+        public void RuntimeHostValidation_Transient2DCapacity_UsesRuntimeBounds(
+            int transient2DCount,
+            bool rejected)
+        {
+            var fixture = CreateFixture(BankDefect.None, true, transient2DCount: transient2DCount);
+
+            var codes = Validate(fixture.Profile).Select(error => error.Code).ToArray();
+
+            if (rejected)
+            {
+                Assert.That(
+                    codes,
+                    Does.Contain(OrpheusAudioValidationErrorCode.InvalidSourceBankRoleCount));
+            }
+            else
+            {
+                Assert.That(codes, Is.Empty);
+            }
+        }
+
         [Test]
         public void MissingAndNonPrefabRuntimeHostReferences_AreDistinct()
         {
@@ -614,14 +697,18 @@ namespace Orpheus.Audio.Editor.Tests
             BankDefect defect,
             bool includeListenerScene,
             string prefix = "Fixture",
-            OrpheusAudioKeyManifest sharedManifest = null)
+            OrpheusAudioKeyManifest sharedManifest = null,
+            int transient2DCount = 4)
         {
             if (string.Equals(prefix, "Fixture", StringComparison.Ordinal))
             {
                 prefix += (++_fixtureSequence).ToString("D4");
             }
 
-            var runtimeHost = CreateRuntimeHostPrefab(prefix + "RuntimeHost.prefab", defect);
+            var runtimeHost = CreateRuntimeHostPrefab(
+                prefix + "RuntimeHost.prefab",
+                defect,
+                transient2DCount);
             var listenerScene = includeListenerScene
                 ? CreateSceneAsset(prefix + "Listener.unity")
                 : null;
@@ -727,7 +814,10 @@ namespace Orpheus.Audio.Editor.Tests
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static GameObject CreateRuntimeHostPrefab(string fileName, BankDefect defect)
+        private static GameObject CreateRuntimeHostPrefab(
+            string fileName,
+            BankDefect defect,
+            int transient2DCount)
         {
             var root = new GameObject("OrpheusRuntimeHost");
             try
@@ -756,7 +846,9 @@ namespace Orpheus.Audio.Editor.Tests
                     secondBank = root.AddComponent<OrpheusAudioSourceBank>();
                 }
 
-                var sources = OrpheusAudioEditorTestAssets.CreateSourceLeaves(bankOwner);
+                var sources = OrpheusAudioEditorTestAssets.CreateSourceLeaves(
+                    bankOwner,
+                    transient2DCount);
                 if (defect == BankDefect.WrongLeafName)
                 {
                     sources[3].name = "Wrong_03";
@@ -796,7 +888,10 @@ namespace Orpheus.Audio.Editor.Tests
                 }
 
                 OrpheusAudioEditorTestAssets.SetBankSources(
-                    bank, sources, defect == BankDefect.RoleCount ? 11 : 12);
+                    bank,
+                    sources,
+                    defect == BankDefect.RoleCount ? 11 : 12,
+                    transient2DCount);
                 if (host != null && defect != BankDefect.MissingSourceBank)
                 {
                     OrpheusAudioEditorContractTests.SetField(

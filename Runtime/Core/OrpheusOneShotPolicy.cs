@@ -178,6 +178,9 @@ namespace Orpheus.Audio.Core
         private OrpheusCategory _category;
         private byte _priority;
         private float _activeElapsed;
+        // A replacement is born when its request is accepted, so the declick it waited
+        // through counts toward the steal grace but not toward completion.
+        private float _declickCarry;
         private float _logicalDuration;
         private OrpheusAudioKey _pendingKey;
         private OrpheusCategory _pendingCategory;
@@ -190,6 +193,7 @@ namespace Orpheus.Audio.Core
         internal OrpheusCategory Category => _category;
         internal byte Priority => _priority;
         internal float ActiveElapsed => _activeElapsed;
+        internal float BirthAge => _activeElapsed + _declickCarry;
         internal float LogicalDuration => _logicalDuration;
         internal bool HasPending => _pendingKey.IsValid;
         internal OrpheusAudioKey PendingKey => _pendingKey;
@@ -227,6 +231,7 @@ namespace Orpheus.Audio.Core
             _category = category;
             _priority = priority;
             _activeElapsed = 0f;
+            _declickCarry = 0f;
             _logicalDuration = logicalDuration;
             _pendingKey = OrpheusAudioKey.Invalid;
             _pendingCategory = OrpheusCategory.Invalid;
@@ -273,7 +278,7 @@ namespace Orpheus.Audio.Core
             return true;
         }
 
-        internal void StartPending(float logicalDuration)
+        internal void StartPending(float logicalDuration, float declickElapsed)
         {
             if (_state != OrpheusOneShotSlotState.FadingOut || !_pendingKey.IsValid)
             {
@@ -286,6 +291,7 @@ namespace Orpheus.Audio.Core
                 _pendingPriority,
                 logicalDuration,
                 _pendingSpatialState);
+            _declickCarry = declickElapsed;
         }
 
         internal bool BeginFadeOut()
@@ -329,7 +335,8 @@ namespace Orpheus.Audio.Core
     {
         internal const float MinimumStealAgeSeconds = 0.05f;
         internal const float FadeDurationSeconds = 0.015f;
-        internal const int MaximumProjectedNonUi2D = 2;
+        // The 2D bank length N comes from the Source Bank; SfxUi keeps two slots of it.
+        internal const int ReservedUi2DSlotCount = 2;
 
         internal static int FindFirstFree(OrpheusOneShotSlot[] slots)
         {
@@ -393,15 +400,15 @@ namespace Orpheus.Audio.Core
                 var slot = slots[slotIndex];
                 if (slot.State != OrpheusOneShotSlotState.PlayingOneShot ||
                     slot.Key != key ||
-                    slot.ActiveElapsed < MinimumStealAgeSeconds)
+                    slot.BirthAge < MinimumStealAgeSeconds)
                 {
                     continue;
                 }
 
-                if (selectedIndex < 0 || slot.ActiveElapsed > selectedAge)
+                if (selectedIndex < 0 || slot.BirthAge > selectedAge)
                 {
                     selectedIndex = slotIndex;
-                    selectedAge = slot.ActiveElapsed;
+                    selectedAge = slot.BirthAge;
                 }
             }
 
@@ -415,14 +422,15 @@ namespace Orpheus.Audio.Core
         {
             var requestIsUi = IsUi(requestCategory);
             var projectedNonUi = CountProjectedNonUi(slots);
-            // Spec: projected non-UI occupancy cannot exceed 2. Steal of non-UI by
+            var maximumProjectedNonUi = slots.Length - ReservedUi2DSlotCount;
+            // Spec: projected non-UI occupancy cannot exceed N - 2. Steal of non-UI by
             // non-UI preserves count, so an already-broken over-cap must fail closed.
-            if (!requestIsUi && projectedNonUi > MaximumProjectedNonUi2D)
+            if (!requestIsUi && projectedNonUi > maximumProjectedNonUi)
             {
                 return -1;
             }
 
-            if (requestIsUi || projectedNonUi < MaximumProjectedNonUi2D)
+            if (requestIsUi || projectedNonUi < maximumProjectedNonUi)
             {
                 var freeIndex = FindFirstFree(slots);
                 if (freeIndex >= 0)
@@ -438,7 +446,7 @@ namespace Orpheus.Audio.Core
             {
                 var slot = slots[slotIndex];
                 if (slot.State != OrpheusOneShotSlotState.PlayingOneShot ||
-                    slot.ActiveElapsed < MinimumStealAgeSeconds ||
+                    slot.BirthAge < MinimumStealAgeSeconds ||
                     slot.Priority < requestPriority)
                 {
                     continue;
@@ -452,7 +460,7 @@ namespace Orpheus.Audio.Core
                 if (IsBetterOrdinaryVictim(
                         slot.Priority,
                         0d,
-                        slot.ActiveElapsed,
+                        slot.BirthAge,
                         slotIndex,
                         selectedPriority,
                         0d,
@@ -461,7 +469,7 @@ namespace Orpheus.Audio.Core
                 {
                     selectedIndex = slotIndex;
                     selectedPriority = slot.Priority;
-                    selectedAge = slot.ActiveElapsed;
+                    selectedAge = slot.BirthAge;
                 }
             }
 
@@ -542,7 +550,7 @@ namespace Orpheus.Audio.Core
             {
                 var slot = slots[slotIndex];
                 if (slot.State != OrpheusOneShotSlotState.PlayingOneShot ||
-                    slot.ActiveElapsed < MinimumStealAgeSeconds ||
+                    slot.BirthAge < MinimumStealAgeSeconds ||
                     slot.Priority < requestPriority)
                 {
                     continue;
@@ -552,7 +560,7 @@ namespace Orpheus.Audio.Core
                 if (IsBetterOrdinaryVictim(
                         slot.Priority,
                         distanceRatio,
-                        slot.ActiveElapsed,
+                        slot.BirthAge,
                         slotIndex,
                         selectedPriority,
                         selectedDistanceRatio,
@@ -562,7 +570,7 @@ namespace Orpheus.Audio.Core
                     selectedIndex = slotIndex;
                     selectedPriority = slot.Priority;
                     selectedDistanceRatio = distanceRatio;
-                    selectedAge = slot.ActiveElapsed;
+                    selectedAge = slot.BirthAge;
                 }
             }
 

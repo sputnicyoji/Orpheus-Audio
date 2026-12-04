@@ -8,7 +8,8 @@ namespace Orpheus.Audio.Core.Tests
         private const OrpheusSuspensionReason AllSuspensionReasons =
             OrpheusSuspensionReason.FocusLost |
             OrpheusSuspensionReason.ApplicationPaused |
-            OrpheusSuspensionReason.ListenerMissing;
+            OrpheusSuspensionReason.ListenerMissing |
+            OrpheusSuspensionReason.HostSuspended;
 
         [Test]
         public void Coalesce_ReducesEveryValidCombinationByBitwiseOr()
@@ -178,6 +179,14 @@ namespace Orpheus.Audio.Core.Tests
                     true,
                     true,
                     OrpheusSuspensionReason.ListenerMissing,
+                    reducerChanged: true,
+                    asserted: false),
+                Is.False);
+            Assert.That(
+                OrpheusAudioRecoveryPolicy.ShouldRequestAndroidManualRecovery(
+                    true,
+                    true,
+                    OrpheusSuspensionReason.HostSuspended,
                     reducerChanged: true,
                     asserted: false),
                 Is.False);

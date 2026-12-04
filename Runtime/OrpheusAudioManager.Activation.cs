@@ -358,6 +358,9 @@ namespace Orpheus.Audio
             }
 
             _lastRealtime = realtime;
+            var frame = _runtimeHost.ReadFrame();
+            _isFirstTickOfFrame = frame != _lastTickFrame;
+            _lastTickFrame = frame;
             TickLoadObservations(realtime);
             var transportActive = GetTransportState() == OrpheusTransportState.Active;
             var activeDelta = transportActive && _wasTransportActive

@@ -126,7 +126,26 @@ namespace Orpheus.Audio.Editor
             "_oneShot3D", "_oneShot2D", "_bgm", "_profileAmbience", "_globalLoop"
         };
 
-        private static readonly int[] BankRoleCounts = { 12, 4, 2, 2, 4 };
+        // Only the 2D transient role has a range; the bounds are the runtime capture bounds.
+        private static readonly int[] BankRoleMinimumCounts =
+        {
+            OrpheusAudioSourceBank.Transient3DCount,
+            OrpheusAudioSourceBank.MinimumTransient2DCount,
+            OrpheusAudioSourceBank.BgmCount,
+            OrpheusAudioSourceBank.ProfileAmbienceCount,
+            OrpheusAudioSourceBank.GlobalLoopCount
+        };
+
+        private static readonly int[] BankRoleMaximumCounts =
+        {
+            OrpheusAudioSourceBank.Transient3DCount,
+            OrpheusAudioSourceBank.MaximumTransient2DCount,
+            OrpheusAudioSourceBank.BgmCount,
+            OrpheusAudioSourceBank.ProfileAmbienceCount,
+            OrpheusAudioSourceBank.GlobalLoopCount
+        };
+
+
         private static readonly string[] BankRolePrefixes =
         {
             "OneShot3D_", "OneShot2D_", "Bgm_", "ProfileAmbience_", "GlobalLoop_"
@@ -730,8 +749,10 @@ namespace Orpheus.Audio.Editor
         {
             try
             {
+                var resolvedPath =
+                    OrpheusAudioTypedKeyProjection.ResolveProjectFilesystemPath(scenePath);
                 using (var stream = new FileStream(
-                           scenePath,
+                           resolvedPath,
                            FileMode.Open,
                            FileAccess.Read,
                            FileShare.ReadWrite | FileShare.Delete))
@@ -877,19 +898,29 @@ namespace Orpheus.Audio.Editor
             List<OrpheusAudioValidationError> errors)
         {
             var serializedBank = new SerializedObject(bank);
-            var expectedSources = new List<AudioSource>(OrpheusAudioSourceBank.TotalSourceCount);
+            var expectedSources = new List<AudioSource>(
+                OrpheusAudioSourceBank.FixedSourceCount +
+                OrpheusAudioSourceBank.MaximumTransient2DCount);
             var flattenedIndex = 0;
             for (var roleIndex = 0; roleIndex < BankRoleProperties.Length; roleIndex++)
             {
                 var role = serializedBank.FindProperty(BankRoleProperties[roleIndex]);
-                if (role == null || !role.isArray || role.arraySize != BankRoleCounts[roleIndex])
+                var minimumCount = BankRoleMinimumCounts[roleIndex];
+                var maximumCount = BankRoleMaximumCounts[roleIndex];
+                var isArray = role != null && role.isArray;
+                if (!isArray || role.arraySize < minimumCount || role.arraySize > maximumCount)
                 {
                     Add(errors, OrpheusAudioValidationErrorCode.InvalidSourceBankRoleCount,
                         profilePath, prefabPath, roleIndex,
-                        role == null || !role.isArray ? uint.MaxValue : (uint)role.arraySize);
+                        isArray ? (uint)role.arraySize : uint.MaxValue);
                 }
 
-                for (var localIndex = 0; localIndex < BankRoleCounts[roleIndex]; localIndex++)
+                // Clamp so a bad length still reports its leaves and keeps the flattened
+                // numbering of the later roles stable.
+                var expectedCount = isArray
+                    ? Math.Min(Math.Max(role.arraySize, minimumCount), maximumCount)
+                    : minimumCount;
+                for (var localIndex = 0; localIndex < expectedCount; localIndex++)
                 {
                     AudioSource source = null;
                     if (role != null && role.isArray && localIndex < role.arraySize)
@@ -978,7 +1009,7 @@ namespace Orpheus.Audio.Editor
                 {
                     Add(errors, OrpheusAudioValidationErrorCode.UnexpectedSourceBankAudioSource,
                         profilePath, prefabPath,
-                        OrpheusAudioSourceBank.TotalSourceCount + descendantIndex);
+                        expectedSources.Count + descendantIndex);
                 }
             }
         }

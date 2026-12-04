@@ -114,8 +114,8 @@ namespace Orpheus.Audio.Tests
                 Assert.That(fixture.ProfileAmbienceZero.clip, Is.Not.SameAs(c.GetClip(0)));
                 for (var sourceIndex = 0; sourceIndex < fixture.Sources.Length; sourceIndex++)
                 {
-                    if (sourceIndex != SessionFixture.FirstProfileAmbienceSourceIndex &&
-                        sourceIndex != SessionFixture.FirstProfileAmbienceSourceIndex + 1)
+                    if (sourceIndex != fixture.FirstProfileAmbienceSourceIndex &&
+                        sourceIndex != fixture.FirstProfileAmbienceSourceIndex + 1)
                     {
                         AssertNormalized(fixture.Sources[sourceIndex]);
                     }
@@ -675,8 +675,8 @@ namespace Orpheus.Audio.Tests
                 Assert.That(fixture.ProfileAmbienceOne.volume, Is.EqualTo(midpoint).Within(0.001f));
                 for (var sourceIndex = 0; sourceIndex < fixture.Sources.Length; sourceIndex++)
                 {
-                    if (sourceIndex < OrpheusAudioSourceBank.BgmOffset ||
-                        sourceIndex >= SessionFixture.FirstProfileAmbienceSourceIndex +
+                    if (sourceIndex < fixture.BgmOffset ||
+                        sourceIndex >= fixture.FirstProfileAmbienceSourceIndex +
                         OrpheusAudioSourceBank.ProfileAmbienceCount)
                     {
                         AssertNormalized(fixture.Sources[sourceIndex]);
@@ -809,8 +809,7 @@ namespace Orpheus.Audio.Tests
 
         private sealed partial class SessionFixture
         {
-            internal const int FirstProfileAmbienceSourceIndex =
-                OrpheusAudioSourceBank.BgmOffset + OrpheusAudioSourceBank.BgmCount;
+            internal int FirstProfileAmbienceSourceIndex => ProfileAmbienceOffset;
 
             internal AudioSource ProfileAmbienceZero => Sources[FirstProfileAmbienceSourceIndex];
             internal AudioSource ProfileAmbienceOne => Sources[FirstProfileAmbienceSourceIndex + 1];

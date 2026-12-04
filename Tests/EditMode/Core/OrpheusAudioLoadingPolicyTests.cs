@@ -242,6 +242,88 @@ namespace Orpheus.Audio.Core.Tests
         }
 
         [Test]
+        public void ImportPolicy_CompressedInMemoryAllowedOnlyWhenEnabled()
+        {
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.OneShot2D,
+                        OrpheusLoadPolicy.BootstrapTransient,
+                        OrpheusAudioImportLoadType.CompressedInMemory,
+                        true,
+                        false,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.None));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.OneShot2D,
+                        OrpheusLoadPolicy.ExplicitTransient,
+                        OrpheusAudioImportLoadType.CompressedInMemory,
+                        false,
+                        true,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.None));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.GlobalLoop2D,
+                        OrpheusLoadPolicy.PersistentStream,
+                        OrpheusAudioImportLoadType.CompressedInMemory,
+                        false,
+                        true,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.None));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.OneShot3D,
+                        OrpheusLoadPolicy.BootstrapTransient,
+                        OrpheusAudioImportLoadType.CompressedInMemory,
+                        true,
+                        false,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.ForceToMono));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.OneShot2D,
+                        OrpheusLoadPolicy.ExplicitTransient,
+                        OrpheusAudioImportLoadType.Streaming,
+                        false,
+                        true,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.LoadType));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.GlobalLoop2D,
+                        OrpheusLoadPolicy.PersistentStream,
+                        OrpheusAudioImportLoadType.DecompressOnLoad,
+                        false,
+                        true,
+                        false,
+                        allowCompressedInMemory: true)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.LoadType));
+            Assert.That(
+                OrpheusAudioImportPolicyEvaluator.Evaluate(
+                    new OrpheusAudioImportPolicyValues(
+                        OrpheusPlaybackKind.OneShot2D,
+                        OrpheusLoadPolicy.BootstrapTransient,
+                        OrpheusAudioImportLoadType.CompressedInMemory,
+                        true,
+                        false,
+                        false,
+                        allowCompressedInMemory: false)),
+                Is.EqualTo(OrpheusAudioImportPolicyMismatch.LoadType));
+        }
+
+        [Test]
         public void LoadStallTracker_DoesNotObserveWithoutAnIntentGeneration()
         {
             var tracker = default(OrpheusLoadStallTracker);

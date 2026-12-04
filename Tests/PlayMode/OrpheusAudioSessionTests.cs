@@ -704,14 +704,18 @@ namespace Orpheus.Audio.Tests
             private readonly FakeClipReadiness _clipReadiness;
             private readonly FakeMixerPort _mixer;
 
-            internal SessionFixture(object mixerIdentity = null, bool externalSourceBank = false)
+            internal SessionFixture(
+                object mixerIdentity = null,
+                bool externalSourceBank = false,
+                int transient2DCount = 4)
             {
+                Transient2DCount = transient2DCount;
                 _root = new GameObject("OrpheusTestHost");
                 Host = _root.AddComponent<OrpheusAudioRuntimeHost>();
                 _sourceRoot = externalSourceBank ? new GameObject("OrpheusExternalSourceBank") : _root;
                 Bank = _sourceRoot.AddComponent<OrpheusAudioSourceBank>();
-                Sources = BuildSources(_sourceRoot.transform);
-                SetBankSources(Bank, Sources);
+                Sources = BuildSources(_sourceRoot.transform, transient2DCount);
+                SetBankSources(Bank, Sources, transient2DCount);
                 SetField(Host, "_sourceBank", Bank);
                 _settings = ScriptableObject.CreateInstance<OrpheusAudioSettings>();
                 var validationMixer = ConfigureValidationMixer(_settings);
@@ -727,7 +731,19 @@ namespace Orpheus.Audio.Tests
             internal OrpheusAudioRuntimeHost Host { get; }
             internal OrpheusAudioSourceBank Bank { get; }
             internal AudioSource[] Sources { get; }
+
+            // Layout oracle computed independently of the production bank constants:
+            // 3D 12, 2D N, BGM 2, Profile Ambience 2, Global Loop 4.
+            internal int Transient2DCount { get; }
+            internal int BgmOffset => 12 + Transient2DCount;
+            internal int ProfileAmbienceOffset => BgmOffset + 2;
+            internal int GlobalLoopOffset => ProfileAmbienceOffset + 2;
             internal FakeAudioSystemPort AudioSystem { get; }
+
+            internal void SetTransient2DRole(AudioSource[] role)
+            {
+                SetField(Bank, "_oneShot2D", role);
+            }
             internal OrpheusAudioCatalog Catalog => _catalog;
 
             internal void SetSettingsSchemaVersion(int schemaVersion)
@@ -857,21 +873,25 @@ namespace Orpheus.Audio.Tests
                 UnityEngine.Object.DestroyImmediate(_catalog);
             }
 
-            private static void SetBankSources(OrpheusAudioSourceBank bank, AudioSource[] sources)
+            private static void SetBankSources(
+                OrpheusAudioSourceBank bank,
+                AudioSource[] sources,
+                int transient2DCount)
             {
+                var bgmOffset = 12 + transient2DCount;
                 SetField(bank, "_oneShot3D", Slice(sources, 0, 12));
-                SetField(bank, "_oneShot2D", Slice(sources, 12, 4));
-                SetField(bank, "_bgm", Slice(sources, 16, 2));
-                SetField(bank, "_profileAmbience", Slice(sources, 18, 2));
-                SetField(bank, "_globalLoop", Slice(sources, 20, 4));
+                SetField(bank, "_oneShot2D", Slice(sources, 12, transient2DCount));
+                SetField(bank, "_bgm", Slice(sources, bgmOffset, 2));
+                SetField(bank, "_profileAmbience", Slice(sources, bgmOffset + 2, 2));
+                SetField(bank, "_globalLoop", Slice(sources, bgmOffset + 4, 4));
             }
 
-            private static AudioSource[] BuildSources(Transform parent)
+            private static AudioSource[] BuildSources(Transform parent, int transient2DCount)
             {
-                var sources = new AudioSource[24];
+                var sources = new AudioSource[20 + transient2DCount];
                 for (var index = 0; index < sources.Length; index++)
                 {
-                    var child = new GameObject(GetName(index));
+                    var child = new GameObject(GetName(index, transient2DCount));
                     child.transform.SetParent(parent, false);
                     sources[index] = child.AddComponent<AudioSource>();
                 }
@@ -879,13 +899,18 @@ namespace Orpheus.Audio.Tests
                 return sources;
             }
 
-            private static string GetName(int index)
+            private static string GetName(int index, int transient2DCount)
             {
+                var bgmOffset = 12 + transient2DCount;
                 if (index < 12) return "OneShot3D_" + index.ToString("00");
-                if (index < 16) return "OneShot2D_" + (index - 12).ToString("00");
-                if (index < 18) return "Bgm_" + (index - 16).ToString("00");
-                if (index < 20) return "ProfileAmbience_" + (index - 18).ToString("00");
-                return "GlobalLoop_" + (index - 20).ToString("00");
+                if (index < bgmOffset) return "OneShot2D_" + (index - 12).ToString("00");
+                if (index < bgmOffset + 2) return "Bgm_" + (index - bgmOffset).ToString("00");
+                if (index < bgmOffset + 4)
+                {
+                    return "ProfileAmbience_" + (index - bgmOffset - 2).ToString("00");
+                }
+
+                return "GlobalLoop_" + (index - bgmOffset - 4).ToString("00");
             }
 
             private static AudioSource[] Slice(AudioSource[] sources, int offset, int count)

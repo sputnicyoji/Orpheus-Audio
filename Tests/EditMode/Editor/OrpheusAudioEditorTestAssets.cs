@@ -50,12 +50,14 @@ namespace Orpheus.Audio.Editor.Tests
             SetSerializedReference(settings, "_pause", FindSnapshot(mixer, assets, "Pause"));
         }
 
-        internal static AudioSource[] CreateSourceLeaves(Transform parent)
+        // Layout oracle computed independently of the production bank constants:
+        // 3D 12, 2D N, BGM 2, Profile Ambience 2, Global Loop 4.
+        internal static AudioSource[] CreateSourceLeaves(Transform parent, int transient2DCount = 4)
         {
-            var sources = new AudioSource[OrpheusAudioSourceBank.TotalSourceCount];
+            var sources = new AudioSource[20 + transient2DCount];
             for (var index = 0; index < sources.Length; index++)
             {
-                var leaf = new GameObject(ExpectedSourceName(index));
+                var leaf = new GameObject(ExpectedSourceName(index, transient2DCount));
                 leaf.transform.SetParent(parent, false);
                 var source = leaf.AddComponent<AudioSource>();
                 source.playOnAwake = false;
@@ -68,18 +70,20 @@ namespace Orpheus.Audio.Editor.Tests
         internal static void SetBankSources(
             OrpheusAudioSourceBank bank,
             AudioSource[] sources,
-            int oneShot3DCount = 12)
+            int oneShot3DCount = 12,
+            int transient2DCount = 4)
         {
+            var bgmOffset = 12 + transient2DCount;
             OrpheusAudioEditorContractTests.SetField(
                 bank, "_oneShot3D", sources.Take(oneShot3DCount).ToArray());
             OrpheusAudioEditorContractTests.SetField(
-                bank, "_oneShot2D", sources.Skip(12).Take(4).ToArray());
+                bank, "_oneShot2D", sources.Skip(12).Take(transient2DCount).ToArray());
             OrpheusAudioEditorContractTests.SetField(
-                bank, "_bgm", sources.Skip(16).Take(2).ToArray());
+                bank, "_bgm", sources.Skip(bgmOffset).Take(2).ToArray());
             OrpheusAudioEditorContractTests.SetField(
-                bank, "_profileAmbience", sources.Skip(18).Take(2).ToArray());
+                bank, "_profileAmbience", sources.Skip(bgmOffset + 2).Take(2).ToArray());
             OrpheusAudioEditorContractTests.SetField(
-                bank, "_globalLoop", sources.Skip(20).Take(4).ToArray());
+                bank, "_globalLoop", sources.Skip(bgmOffset + 4).Take(4).ToArray());
         }
 
         internal static GameObject GetOrCreateValidRuntimeHostPrefab(string path)
@@ -159,29 +163,30 @@ namespace Orpheus.Audio.Editor.Tests
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static string ExpectedSourceName(int index)
+        private static string ExpectedSourceName(int index, int transient2DCount)
         {
+            var bgmOffset = 12 + transient2DCount;
             if (index < 12)
             {
                 return "OneShot3D_" + index.ToString("00");
             }
 
-            if (index < 16)
+            if (index < bgmOffset)
             {
                 return "OneShot2D_" + (index - 12).ToString("00");
             }
 
-            if (index < 18)
+            if (index < bgmOffset + 2)
             {
-                return "Bgm_" + (index - 16).ToString("00");
+                return "Bgm_" + (index - bgmOffset).ToString("00");
             }
 
-            if (index < 20)
+            if (index < bgmOffset + 4)
             {
-                return "ProfileAmbience_" + (index - 18).ToString("00");
+                return "ProfileAmbience_" + (index - bgmOffset - 2).ToString("00");
             }
 
-            return "GlobalLoop_" + (index - 20).ToString("00");
+            return "GlobalLoop_" + (index - bgmOffset - 4).ToString("00");
         }
     }
 }

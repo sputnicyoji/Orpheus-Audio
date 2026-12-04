@@ -6,34 +6,48 @@ namespace Orpheus.Audio
     public sealed class OrpheusAudioSourceBank : MonoBehaviour
     {
         internal const int Transient3DCount = 12;
-        internal const int Transient2DCount = 4;
         internal const int BgmCount = 2;
         internal const int ProfileAmbienceCount = 2;
         internal const int GlobalLoopCount = 4;
-        internal const int TotalSourceCount =
-            Transient3DCount + Transient2DCount + BgmCount + ProfileAmbienceCount + GlobalLoopCount;
+        // The 2D transient count N is the authored _oneShot2D length, captured once at Create.
+        internal const int MinimumTransient2DCount = 4;
+        internal const int MaximumTransient2DCount = 12;
+        internal const int FixedSourceCount =
+            Transient3DCount + BgmCount + ProfileAmbienceCount + GlobalLoopCount;
 
         private const int Transient3DOffset = 0;
         internal const int Transient2DOffset = Transient3DOffset + Transient3DCount;
-        internal const int BgmOffset = Transient2DOffset + Transient2DCount;
-        internal const int ProfileAmbienceOffset = BgmOffset + BgmCount;
-        internal const int GlobalLoopOffset = ProfileAmbienceOffset + ProfileAmbienceCount;
 
         [SerializeField] private AudioSource[] _oneShot3D = new AudioSource[Transient3DCount];
-        [SerializeField] private AudioSource[] _oneShot2D = new AudioSource[Transient2DCount];
+        [SerializeField] private AudioSource[] _oneShot2D = new AudioSource[MinimumTransient2DCount];
         [SerializeField] private AudioSource[] _bgm = new AudioSource[BgmCount];
         [SerializeField] private AudioSource[] _profileAmbience = new AudioSource[ProfileAmbienceCount];
         [SerializeField] private AudioSource[] _globalLoop = new AudioSource[GlobalLoopCount];
 
+        internal static int GetBgmOffset(int transient2DCount)
+        {
+            return Transient2DOffset + transient2DCount;
+        }
+
+        internal static int GetProfileAmbienceOffset(int transient2DCount)
+        {
+            return GetBgmOffset(transient2DCount) + BgmCount;
+        }
+
+        internal static int GetGlobalLoopOffset(int transient2DCount)
+        {
+            return GetProfileAmbienceOffset(transient2DCount) + ProfileAmbienceCount;
+        }
+
         internal bool TryCapture(out AudioSource[] sources)
         {
             sources = null;
-            if (!HasExactShape())
+            if (!HasValidShape())
             {
                 return false;
             }
 
-            var captured = new AudioSource[TotalSourceCount];
+            var captured = new AudioSource[FixedSourceCount + _oneShot2D.Length];
             var offset = 0;
             Copy(_oneShot3D, captured, ref offset);
             Copy(_oneShot2D, captured, ref offset);
@@ -62,14 +76,16 @@ namespace Orpheus.Audio
             return true;
         }
 
+        // Runs on the Tick path: compares lengths and references only, never names.
         internal OrpheusAudioDisableReason ValidateCapturedReferences(AudioSource[] expected)
         {
-            if (expected == null || expected.Length != TotalSourceCount || !HasExactShape())
+            if (expected == null || !HasValidShape() ||
+                expected.Length != FixedSourceCount + _oneShot2D.Length)
             {
                 return OrpheusAudioDisableReason.OwnedSourceReferenceChanged;
             }
 
-            for (var sourceIndex = 0; sourceIndex < TotalSourceCount; sourceIndex++)
+            for (var sourceIndex = 0; sourceIndex < expected.Length; sourceIndex++)
             {
                 if (expected[sourceIndex] == null)
                 {
@@ -77,7 +93,7 @@ namespace Orpheus.Audio
                 }
             }
 
-            for (var sourceIndex = 0; sourceIndex < TotalSourceCount; sourceIndex++)
+            for (var sourceIndex = 0; sourceIndex < expected.Length; sourceIndex++)
             {
                 var current = GetSource(sourceIndex);
                 if (ReferenceEquals(current, null))
@@ -94,7 +110,7 @@ namespace Orpheus.Audio
                 }
             }
 
-            for (var sourceIndex = 0; sourceIndex < TotalSourceCount; sourceIndex++)
+            for (var sourceIndex = 0; sourceIndex < expected.Length; sourceIndex++)
             {
                 if (!ReferenceEquals(GetSource(sourceIndex), expected[sourceIndex]))
                 {
@@ -105,10 +121,11 @@ namespace Orpheus.Audio
             return OrpheusAudioDisableReason.None;
         }
 
-        private bool HasExactShape()
+        private bool HasValidShape()
         {
             return _oneShot3D != null && _oneShot3D.Length == Transient3DCount &&
-                   _oneShot2D != null && _oneShot2D.Length == Transient2DCount &&
+                   _oneShot2D != null && _oneShot2D.Length >= MinimumTransient2DCount &&
+                   _oneShot2D.Length <= MaximumTransient2DCount &&
                    _bgm != null && _bgm.Length == BgmCount &&
                    _profileAmbience != null && _profileAmbience.Length == ProfileAmbienceCount &&
                    _globalLoop != null && _globalLoop.Length == GlobalLoopCount;
@@ -124,53 +141,59 @@ namespace Orpheus.Audio
 
         private AudioSource GetSource(int sourceIndex)
         {
+            var bgmOffset = GetBgmOffset(_oneShot2D.Length);
             if (sourceIndex < Transient2DOffset)
             {
                 return _oneShot3D[sourceIndex - Transient3DOffset];
             }
 
-            if (sourceIndex < BgmOffset)
+            if (sourceIndex < bgmOffset)
             {
                 return _oneShot2D[sourceIndex - Transient2DOffset];
             }
 
-            if (sourceIndex < ProfileAmbienceOffset)
+            var profileAmbienceOffset = GetProfileAmbienceOffset(_oneShot2D.Length);
+            if (sourceIndex < profileAmbienceOffset)
             {
-                return _bgm[sourceIndex - BgmOffset];
+                return _bgm[sourceIndex - bgmOffset];
             }
 
-            if (sourceIndex < GlobalLoopOffset)
+            var globalLoopOffset = GetGlobalLoopOffset(_oneShot2D.Length);
+            if (sourceIndex < globalLoopOffset)
             {
-                return _profileAmbience[sourceIndex - ProfileAmbienceOffset];
+                return _profileAmbience[sourceIndex - profileAmbienceOffset];
             }
 
-            return _globalLoop[sourceIndex - GlobalLoopOffset];
+            return _globalLoop[sourceIndex - globalLoopOffset];
         }
 
-        private static bool HasExpectedName(int sourceIndex, string actualName)
+        private bool HasExpectedName(int sourceIndex, string actualName)
         {
+            var bgmOffset = GetBgmOffset(_oneShot2D.Length);
             if (sourceIndex < Transient2DOffset)
             {
                 return actualName == "OneShot3D_" + (sourceIndex - Transient3DOffset).ToString("00");
             }
 
-            if (sourceIndex < BgmOffset)
+            if (sourceIndex < bgmOffset)
             {
                 return actualName == "OneShot2D_" + (sourceIndex - Transient2DOffset).ToString("00");
             }
 
-            if (sourceIndex < ProfileAmbienceOffset)
+            var profileAmbienceOffset = GetProfileAmbienceOffset(_oneShot2D.Length);
+            if (sourceIndex < profileAmbienceOffset)
             {
-                return actualName == "Bgm_" + (sourceIndex - BgmOffset).ToString("00");
+                return actualName == "Bgm_" + (sourceIndex - bgmOffset).ToString("00");
             }
 
-            if (sourceIndex < GlobalLoopOffset)
+            var globalLoopOffset = GetGlobalLoopOffset(_oneShot2D.Length);
+            if (sourceIndex < globalLoopOffset)
             {
                 return actualName == "ProfileAmbience_" +
-                       (sourceIndex - ProfileAmbienceOffset).ToString("00");
+                       (sourceIndex - profileAmbienceOffset).ToString("00");
             }
 
-            return actualName == "GlobalLoop_" + (sourceIndex - GlobalLoopOffset).ToString("00");
+            return actualName == "GlobalLoop_" + (sourceIndex - globalLoopOffset).ToString("00");
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
@@ -6,6 +7,7 @@ using NUnit.Framework;
 using Orpheus.Audio.Core;
 using UnityEngine;
 using UnityEngine.Audio;
+using UnityEngine.TestTools;
 
 namespace Orpheus.Audio.Tests
 {
@@ -630,6 +632,45 @@ namespace Orpheus.Audio.Tests
                 Assert.That(manager.TryGetDiagnostics(out var completed), Is.True);
                 Assert.That(completed.Transient2DActiveCount, Is.Zero);
                 AssertNormalized(source);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Tick_DoesNotChargeOneShotForFrameTimeBeforeItsRequest()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(
+                    fixture.CreatePlaybackEvent(218),
+                    fixture.CreatePlaybackEvent(219));
+                var manager = fixture.CreateReadyManager(out _);
+                // Drive Tick by hand so every frame delta is exact.
+                fixture.Host.enabled = false;
+                var realtime = Time.realtimeSinceStartupAsDouble;
+                manager.Tick(realtime, 0f);
+                manager.Play(new OrpheusAudioKey(218));
+                yield return null;
+
+                // 219 is requested in the new frame before that frame's Tick, like a
+                // script ordered before the Runtime Host. 218 was requested after the
+                // previous Tick, so it played through the whole delta.
+                manager.Play(new OrpheusAudioKey(219));
+                manager.Tick(realtime + 1d, 1f);
+
+                Assert.That(manager.TryGetDiagnostics(out var afterLongFrame), Is.True);
+                Assert.That(afterLongFrame.Transient2DActiveCount, Is.EqualTo(1));
+                AssertNormalized(fixture.Sources[12]);
+                Assert.That(fixture.Sources[13].clip, Is.Not.Null);
+
+                manager.Tick(realtime + 1.5d, 0.5f);
+                Assert.That(manager.TryGetDiagnostics(out var beforeBoundary), Is.True);
+                Assert.That(beforeBoundary.Transient2DActiveCount, Is.EqualTo(1));
+
+                manager.Tick(realtime + 2d, 0.5f);
+                Assert.That(manager.TryGetDiagnostics(out var completed), Is.True);
+                Assert.That(completed.Transient2DActiveCount, Is.Zero);
+                AssertNormalized(fixture.Sources[13]);
                 DisposeBound(fixture, manager);
             }
         }

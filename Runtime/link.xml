@@ -1,0 +1,4 @@
+<linker>
+  <assembly fullname="Orpheus.Audio" preserve="all" />
+  <assembly fullname="Orpheus.Audio.Core" preserve="all" />
+</linker>

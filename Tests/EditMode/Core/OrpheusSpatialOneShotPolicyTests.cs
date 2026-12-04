@@ -192,7 +192,7 @@ namespace Orpheus.Audio.Core.Tests
                     new OrpheusPosition3(4f, 5f, 6f),
                     400d));
 
-            slot.StartPending(2f);
+            slot.StartPending(2f, 0f);
 
             Assert.That(slot.Key, Is.EqualTo(new OrpheusAudioKey(2)));
             Assert.That(slot.Position, Is.EqualTo(new OrpheusPosition3(4f, 5f, 6f)));
@@ -230,6 +230,59 @@ namespace Orpheus.Audio.Core.Tests
             Assert.That(slots[0].MaximumDistanceSquared, Is.EqualTo(100d));
             Assert.That(slots[0].PendingPosition, Is.EqualTo(pending));
             Assert.That(slots[0].PendingMaximumDistanceSquared, Is.EqualTo(400d));
+        }
+
+        [Test]
+        public void Find3DAdmissionSlot_ReplacementBirthGrace_UsesBirthAgeAfterDistance()
+        {
+            var ratios = new[] { 0.5d, 0.5d, 0.5d, 0.5d };
+            var slots = new OrpheusOneShotSlot[4];
+            StartSpatialReplacementAtBirthAge(ref slots[0], 1, 200, 0.02f, 0.025f);
+            StartSpatialAtAge(ref slots[1], 2, 0, 0.2f, 2f, 10f);
+            StartSpatialAtAge(ref slots[2], 3, 0, 0.2f, 3f, 10f);
+            StartSpatialAtAge(ref slots[3], 4, 0, 0.2f, 4f, 10f);
+
+            Assert.That(OrpheusOneShotPolicy.Find3DAdmissionSlot(slots, 100, ratios), Is.EqualTo(-1));
+
+            slots[0].Advance(0.01f);
+            Assert.That(OrpheusOneShotPolicy.Find3DAdmissionSlot(slots, 100, ratios), Is.EqualTo(0));
+
+            var ordered = new OrpheusOneShotSlot[4];
+            StartSpatialReplacementAtBirthAge(ref ordered[0], 1, 200, 0.02f, 0.05f);
+            StartSpatialAtAge(ref ordered[1], 2, 200, 0.06f, 2f, 10f);
+            StartSpatialAtAge(ref ordered[2], 3, 0, 0.2f, 3f, 10f);
+            StartSpatialAtAge(ref ordered[3], 4, 0, 0.2f, 4f, 10f);
+            var orderedRatios = new[] { 0.1d, 0.5d, 0.5d, 0.5d };
+
+            Assert.That(
+                OrpheusOneShotPolicy.Find3DAdmissionSlot(ordered, 100, orderedRatios),
+                Is.EqualTo(1),
+                "Distance must dominate birth age.");
+        }
+
+        private static void StartSpatialReplacementAtBirthAge(
+            ref OrpheusOneShotSlot slot,
+            ushort key,
+            byte priority,
+            float declickElapsed,
+            float activeAge)
+        {
+            var spatialState = new OrpheusSpatialOneShotState(
+                new OrpheusPosition3(1f, 0f, 0f),
+                OrpheusOneShotPolicy.CalculateMaximumDistanceSquared(10f));
+            slot.Start(
+                new OrpheusAudioKey(ushort.MaxValue),
+                OrpheusCategory.SfxWorld,
+                priority,
+                1f,
+                spatialState);
+            slot.ScheduleReplacement(
+                new OrpheusAudioKey(key),
+                OrpheusCategory.SfxWorld,
+                priority,
+                spatialState);
+            slot.StartPending(1f, declickElapsed);
+            slot.Advance(activeAge);
         }
 
         private static void StartSpatialAtAge(

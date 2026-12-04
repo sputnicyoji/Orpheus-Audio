@@ -1,6 +1,55 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-03
+
+- Added `OrpheusSuspensionReason.HostSuspended` (`8`) and
+  `OrpheusAudioManager.SetHostSuspended(bool)` so Host Composition Roots can
+  suspend and resume transport across external audio interruptions and ad
+  overlays without mutating User Gains or writing `AudioListener.pause`.
+- Allowed `CompressedInMemory` clip import settings for `BuildTargetGroup.WebGL`
+  across Validator and Authoring preflight (while keeping `Standalone` and
+  `Android` unchanged), and enabled `StandaloneOSX` and `WebGL` targets in the
+  Editor authoring menu and batch runner (runtime playback on those platforms
+  remains unverified until supported by device evidence).
+- Added `Runtime/link.xml` preserving `Orpheus.Audio` and `Orpheus.Audio.Core`
+  under managed code stripping, and anchored relative `Assets/...` filesystem
+  operations in Editor key projection and validation to the Unity project root.
+- Normalized and cleared BGM and Profile Ambience persistent directors
+  immediately on `Transport Suspension` (or when an invalid target is committed
+  while suspended), preventing a stopped persistent track from unpausing at
+  full authored volume and replaying its fade-out on resume.
+- Counted the birth grace of a one-shot that starts as a pending
+  replacement from the acceptance of its request, including its `15 ms`
+  declick
+  ([issue 20](https://github.com/sputnicyoji/Orpheus-Audio/issues/20)).
+  A polyphony cap `1` key retriggered at least `50 ms` of active time apart
+  now replaces its previous instance on every request its cooldown admits.
+  Before, the request after each replacement could be rejected at about
+  `67 ms` spacing. Such a replacement also becomes an ordinary steal victim
+  sooner, by the time its declick took: at least `15 ms`, and a whole Tick
+  (about `33 ms` at `30` fps) when one Tick covers the declick. The `50 ms`
+  grace, the declick length and logical completion are unchanged.
+- Added configurable two-dimensional transient capacity
+  ([issue 19](https://github.com/sputnicyoji/Orpheus-Audio/issues/19)). A
+  Runtime Host prefab may author `4..12` `OneShot2D_` Sources, so its Source
+  Bank holds `20 + N` Sources. Two of the `N` slots stay reserved for `SfxUi`,
+  and non-UI `Play` requests may occupy `N - 2`. `voiceBudgetDegraded` now
+  compares the real voice count with `20 + N`. Both samples keep `N = 4`,
+  which behaves exactly as before. `N` in `5..12` is covered by automated
+  Editor tests only. A prefab with `N > 4` fails `Create` with
+  `InvalidSourceBank` on `0.3.x`. Serialized asset ABI and generated-key shape
+  are unchanged.
+- Fixed one-shots requested earlier in a frame than the Runtime Host's Tick
+  (from a script ordered before the Runtime Host, `FixedUpdate`, or a physics
+  or input callback) being charged that whole frame. After a frame longer than
+  the clip, the voice ended in the frame it started and was never heard
+  ([issue 18](https://github.com/sputnicyoji/Orpheus-Audio/issues/18)). That
+  Tick no longer ages such a one-shot. Requests made after the Tick are timed
+  as before.
+- Moved exact Unity 6000 Windows Editor automated compatibility from
+  `6000.3.12f1` to `6000.3.13f1`. This release does not verify `6000.3.12f1`.
+  Unity `2022.3.62f2c1` remains the minimum and primary validation host, and
+  Unity 6000 Windows Standalone remains not re-certified.
 
 ## [0.3.6] - 2026-12-02
 

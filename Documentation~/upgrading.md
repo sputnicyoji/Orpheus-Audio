@@ -5,8 +5,8 @@ the [Changelog](../CHANGELOG.md) before changing the dependency.
 
 ## Compatibility policy
 
-- Package `0.3.x` declares Public Contract v1.
-- `0.3.x` permits compatible fixes.
+- Package `0.4.x` declares Public Contract v1.
+- `0.4.x` permits compatible fixes.
 - Public Contract v1 members are not removed or changed incompatibly before
   `1.0.0`.
 - Serialized asset field identities and generated-key shape are part of the
@@ -33,6 +33,55 @@ Tests/Baselines/GeneratedKeys.v1.golden.cs.txt
 8. Verify supported target platforms before release.
 
 Do not rewrite package-owned serialized fields through reflection.
+
+## `0.3.6` to `0.4.0`
+
+`0.4.0` is a minor release. Its only API change is additive:
+`OrpheusSuspensionReason.HostSuspended` and
+`OrpheusAudioManager.SetHostSuspended(bool)` let the Host Composition Root
+suspend and resume transport across external audio interruptions and ad
+overlays. No public member is removed or changed. Serialized asset ABI and
+generated-key shape do not change, and no asset migration or key
+regeneration is required.
+
+A Runtime Host prefab may now author `4..12` two-dimensional transient
+Sources, so its Source Bank holds `20 + N` Sources. Both samples keep
+`N = 4`, and every prefab valid under `0.3.x` behaves exactly as before. To
+add Sources, follow
+[Runtime Host and Listener Scenes](authoring-and-validation.md#runtime-host-and-listener-scenes).
+`N` in `5..12` is covered by automated Editor tests only. It has no Windows
+Standalone, Android, or Audio Profiler evidence. A prefab with `N > 4`
+requires `0.4.0` or later; `0.3.x` rejects it with `InvalidSourceBank`.
+
+Behavior changes to review:
+
+- A one-shot requested earlier in a frame than the Runtime Host's Tick is no
+  longer charged that whole frame. Requests made after the Tick are timed as
+  before.
+- A one-shot that starts as a pending replacement counts its birth grace from
+  the acceptance of its request, including its declick. A polyphony cap `1`
+  key retriggered at least `50 ms` apart now replaces its previous instance
+  on every request its cooldown admits.
+- A BGM or Profile Ambience director fading out to silence is cleared at
+  once when Transport Suspension starts, and so is one told to stop while
+  suspended. The track no longer resumes at full volume and fades out again.
+
+Build and authoring additions:
+
+- `Runtime/link.xml` preserves `Orpheus.Audio` and `Orpheus.Audio.Core` under
+  managed code stripping.
+- Editor key projection and validation anchor relative `Assets/...` paths to
+  the Unity project root.
+- Validation accepts `CompressedInMemory` clips for `BuildTargetGroup.WebGL`,
+  and the authoring menu and batch runner accept `StandaloneOSX` and `WebGL`.
+  Runtime playback on macOS and WebGL remains unsupported.
+
+Exact Unity 6000 Windows Editor automated compatibility moves from
+`6000.3.12f1` to `6000.3.13f1`. A Unity 6000 Host should use `6000.3.13f1`;
+`0.4.0` does not verify `6000.3.12f1`.
+
+Reimported Package Manager samples appear under the versioned `0.4.0` sample
+directory.
 
 ## `0.3.5` to `0.3.6`
 

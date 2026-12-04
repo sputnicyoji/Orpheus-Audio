@@ -5,6 +5,26 @@ namespace Orpheus.Audio
 {
     public sealed partial class OrpheusAudioManager
     {
+        public void SetHostSuspended(bool suspended)
+        {
+            if (!OrpheusMainThread.IsCurrent)
+            {
+                RejectWrongThread();
+                return;
+            }
+
+            if (_lifecycle != OrpheusAudioLifecycle.Running)
+            {
+                return;
+            }
+
+            ApplySuspensionDecision(
+                OrpheusAudioSuspensionPolicy.Reduce(
+                    _suspensionReasons,
+                    OrpheusSuspensionReason.HostSuspended,
+                    suspended));
+        }
+
         internal void HandleRuntimeHostSuspensionInput(
             OrpheusAudioRuntimeHost runtimeHost,
             OrpheusSuspensionReason reason,
@@ -100,12 +120,24 @@ namespace Orpheus.Audio
             {
                 StopAndClearTransientExecution();
                 SuspendGlobalLoopSources();
+                if (!_profileState.Intent.BgmKey.IsValid)
+                {
+                    CancelBgmLoading();
+                }
+
                 SuspendPersistentDirector(
                     ref _bgmDirector,
-                    OrpheusAudioSourceBank.BgmOffset);
+                    _bgmSourceOffset,
+                    _profileState.Intent.BgmKey);
+                if (!_profileState.Intent.ProfileAmbienceKey.IsValid)
+                {
+                    CancelProfileAmbienceLoading();
+                }
+
                 SuspendPersistentDirector(
                     ref _profileAmbienceDirector,
-                    OrpheusAudioSourceBank.ProfileAmbienceOffset);
+                    _profileAmbienceSourceOffset,
+                    _profileState.Intent.ProfileAmbienceKey);
             }
             catch (Exception exception) when (!IsCatastrophic(exception))
             {
@@ -149,10 +181,10 @@ namespace Orpheus.Audio
             {
                 ResumePersistentDirector(
                     ref _bgmDirector,
-                    OrpheusAudioSourceBank.BgmOffset);
+                    _bgmSourceOffset);
                 ResumePersistentDirector(
                     ref _profileAmbienceDirector,
-                    OrpheusAudioSourceBank.ProfileAmbienceOffset);
+                    _profileAmbienceSourceOffset);
                 ResumeGlobalLoopSources();
             }
             catch (Exception exception) when (!IsCatastrophic(exception))
@@ -213,15 +245,20 @@ namespace Orpheus.Audio
 
         private void SuspendPersistentDirector(
             ref OrpheusPersistentDirectorExecutionState state,
-            int sourceOffset)
+            int sourceOffset,
+            OrpheusAudioKey desiredKey)
         {
             var hasSourceZero = state.SourceZeroKey.IsValid;
             var hasSourceOne = state.SourceOneKey.IsValid;
-            var survivorIndex = SelectPersistentSurvivor(
-                hasSourceZero,
-                state.SourceZeroGain,
-                hasSourceOne,
-                state.SourceOneGain);
+            // Amended by stopping-persistent-suspension-v1: when desiredKey is Invalid,
+            // do not retain a fading-out source across Transport Suspension.
+            var survivorIndex = desiredKey.IsValid
+                ? SelectPersistentSurvivor(
+                    hasSourceZero,
+                    state.SourceZeroGain,
+                    hasSourceOne,
+                    state.SourceOneGain)
+                : -1;
 
             if (hasSourceZero && survivorIndex != 0)
             {
