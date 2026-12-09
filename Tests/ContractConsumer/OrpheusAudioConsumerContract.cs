@@ -131,9 +131,15 @@ namespace Orpheus.Audio.ContractConsumer
             _ = disableReason;
             _ = initResult;
             _ = gains;
-            _ = profileIntent;
+            var playOnceProfileIntent = new OrpheusAudioProfileIntent(
+                profileIntent.ProfileId,
+                profileIntent.BaseState,
+                profileIntent.BgmKey,
+                profileIntent.ProfileAmbienceKey,
+                true);
+            _ = playOnceProfileIntent.PlayBgmOnce;
             _ = counters;
-            _ = diagnostics;
+            _ = diagnostics.BgmEnded;
             _ = bootstrapAuthority;
         }
 

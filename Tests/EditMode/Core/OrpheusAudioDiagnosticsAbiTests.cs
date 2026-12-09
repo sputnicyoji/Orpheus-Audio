@@ -106,6 +106,75 @@ namespace Orpheus.Audio.Core.Tests
             Assert.That(properties.All(property => property.CanRead && !property.CanWrite), Is.True);
         }
 
+        [Test]
+        public void Diagnostics_EncodesBgmEndedInReserved0Bit0WithoutChangingLayout()
+        {
+            var running = new OrpheusAudioDiagnostics(
+                1u,
+                new OrpheusAudioKey(100),
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusOverlay.None,
+                OrpheusEffectiveSnapshot.Peace,
+                OrpheusRecoveryPendingReason.None,
+                OrpheusBaseState.Peace,
+                OrpheusAudioLifecycle.Running,
+                OrpheusAudioDisableReason.None,
+                OrpheusTransportState.Active,
+                OrpheusSuspensionReason.None,
+                OrpheusReadiness.PlaybackReady,
+                24,
+                32,
+                false,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                default(OrpheusAudioDiagnosticsCounters),
+                bgmEnded: true);
+
+            var activeLoop = new OrpheusAudioDiagnostics(
+                1u,
+                new OrpheusAudioKey(100),
+                new OrpheusAudioKey(100),
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusAudioKey.Invalid,
+                OrpheusOverlay.None,
+                OrpheusEffectiveSnapshot.Peace,
+                OrpheusRecoveryPendingReason.None,
+                OrpheusBaseState.Peace,
+                OrpheusAudioLifecycle.Running,
+                OrpheusAudioDisableReason.None,
+                OrpheusTransportState.Active,
+                OrpheusSuspensionReason.None,
+                OrpheusReadiness.PlaybackReady,
+                24,
+                32,
+                false,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                default(OrpheusAudioDiagnosticsCounters));
+
+            Assert.That(Marshal.SizeOf<OrpheusAudioDiagnostics>(), Is.EqualTo(224));
+            Assert.That(running.BgmEnded, Is.True);
+            Assert.That(running.Reserved0, Is.EqualTo(1));
+            Assert.That(activeLoop.BgmEnded, Is.False);
+            Assert.That(activeLoop.Reserved0, Is.Zero);
+        }
+
         private static void AssertLayout(Type type, int pack, int size)
         {
             var layout = type.StructLayoutAttribute;

@@ -66,7 +66,8 @@ namespace Orpheus.Audio.Core
                 clearBgm ? OrpheusAudioKey.Invalid : current.BgmKey,
                 clearProfileAmbience
                     ? OrpheusAudioKey.Invalid
-                    : current.ProfileAmbienceKey);
+                    : current.ProfileAmbienceKey,
+                !clearBgm && current.PlayBgmOnce);
         }
 
         internal static OrpheusTransientStopAction EvaluateTransient(

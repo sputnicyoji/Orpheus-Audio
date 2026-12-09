@@ -50,6 +50,8 @@ namespace Orpheus.Audio
 
             if (bgmChanged)
             {
+                _bgmEnded = false;
+                _bgmNaturalEndPending = false;
                 _bgmFailedBlocked = false;
                 _bgmRetryRequested = false;
                 ReconcileCommittedBgmIntent(projectedIntent.BgmKey);

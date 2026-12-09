@@ -177,16 +177,28 @@ namespace Orpheus.Audio.Core
             OrpheusBaseState baseState,
             OrpheusAudioKey bgmKey,
             OrpheusAudioKey profileAmbienceKey)
+            : this(profileId, baseState, bgmKey, profileAmbienceKey, false)
+        {
+        }
+
+        public OrpheusAudioProfileIntent(
+            uint profileId,
+            OrpheusBaseState baseState,
+            OrpheusAudioKey bgmKey,
+            OrpheusAudioKey profileAmbienceKey,
+            bool playBgmOnce)
         {
             ProfileId = profileId;
             BaseState = baseState;
             BgmKey = bgmKey;
             ProfileAmbienceKey = profileAmbienceKey;
+            PlayBgmOnce = playBgmOnce;
         }
 
         public uint ProfileId { get; }
         public OrpheusBaseState BaseState { get; }
         public OrpheusAudioKey BgmKey { get; }
         public OrpheusAudioKey ProfileAmbienceKey { get; }
+        public bool PlayBgmOnce { get; }
     }
 }

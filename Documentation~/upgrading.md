@@ -5,8 +5,8 @@ the [Changelog](../CHANGELOG.md) before changing the dependency.
 
 ## Compatibility policy
 
-- Package `0.4.x` declares Public Contract v1.
-- `0.4.x` permits compatible fixes.
+- Package `0.5.x` declares Public Contract v1.
+- `0.5.x` permits compatible fixes.
 - Public Contract v1 members are not removed or changed incompatibly before
   `1.0.0`.
 - Serialized asset field identities and generated-key shape are part of the
@@ -33,6 +33,30 @@ Tests/Baselines/GeneratedKeys.v1.golden.cs.txt
 8. Verify supported target platforms before release.
 
 Do not rewrite package-owned serialized fields through reflection.
+
+## `0.4.0` to `0.5.0`
+
+`0.5.0` is an additive minor release. Its API additions are:
+
+- `OrpheusAudioProfileIntent` adds a 5-argument constructor taking
+  `bool playBgmOnce` plus the read-only `PlayBgmOnce` property (the existing
+  4-argument constructor stays unchanged and defaults `PlayBgmOnce` to
+  `false`).
+- `OrpheusAudioDiagnostics` preserves its `224`-byte sequential layout and
+  all 31 public fields, and adds `public bool BgmEnded` backed by `Reserved0`
+  bit `0`.
+
+Play-once BGM tracks configure `source.loop = false`, normalize and release
+their Owned Source on natural completion, drain any remaining crossfade
+outgoing tail before asserting `BgmEnded`, and preserve `BgmEnded` without
+restarting across `Transport Suspension` or `Configuration Recovery` until the
+desired BGM key changes, `StopAll(Music|Master)` clears it, or `PlayBgmOnce`
+switches back to `false`.
+
+No public member is removed or changed. Serialized asset ABI and
+generated-key shape remain unchanged, and no asset migration or key
+regeneration is required. Reimported Package Manager samples appear under the
+versioned `0.5.0` sample directory.
 
 ## `0.3.6` to `0.4.0`
 

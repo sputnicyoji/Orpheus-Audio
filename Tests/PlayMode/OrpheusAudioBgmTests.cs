@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using NUnit.Framework;
 using Orpheus.Audio.Core;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Orpheus.Audio.Tests
 {
@@ -630,13 +632,521 @@ namespace Orpheus.Audio.Tests
             }
         }
 
-        private static OrpheusAudioProfileIntent BgmIntent(uint profileId, ushort key)
+        [Test]
+        public void ProfileBgm_PlayOnce_ConfiguresNonLoopingSourceAndReportsNaturalEnd()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(160), fixture.CreateBgmEvent(161));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 160, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(160),
+                    new OrpheusAudioKey(160),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                var beforeActiveTick = GC.GetAllocatedBytesForCurrentThread();
+                manager.Tick(realtime + 0.45d, 0.05f);
+                var activeTickBytes = GC.GetAllocatedBytesForCurrentThread() - beforeActiveTick;
+                Assert.That(activeTickBytes, Is.Zero);
+
+                fixture.BgmZero.Stop();
+                var beforeEndTick = GC.GetAllocatedBytesForCurrentThread();
+                manager.Tick(realtime + 0.5d, 0.1f);
+                var endTickBytes = GC.GetAllocatedBytesForCurrentThread() - beforeEndTick;
+                Assert.That(endTickBytes, Is.Zero);
+
+                var beforePoll = GC.GetAllocatedBytesForCurrentThread();
+                var polled = manager.TryGetDiagnostics(out var polledDiagnostics);
+                var pollBytes = GC.GetAllocatedBytesForCurrentThread() - beforePoll;
+                Assert.That(polled, Is.True);
+                Assert.That(polledDiagnostics.BgmEnded, Is.True);
+                Assert.That(pollBytes, Is.Zero);
+
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(160),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                manager.ApplyProfile(BgmIntent(2, 161, playOnce: true));
+                manager.Tick(realtime + 0.6d, 0.1f);
+
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(161),
+                    new OrpheusAudioKey(161),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ProfileBgm_PlayOnce_RealShortClipReachesNaturalEndViaAudioEngine()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateShortBgmEvent(162, 2400));
+                var manager = fixture.CreateReadyManager(out _);
+                fixture.Host.enabled = false;
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 162, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+                Assert.That(fixture.BgmZero.loop, Is.False);
+
+                var waited = 0f;
+                while (fixture.BgmZero.isPlaying && waited < 1.0f)
+                {
+                    yield return new WaitForSecondsRealtime(0.05f);
+                    waited += 0.05f;
+                }
+
+                Assert.That(fixture.BgmZero.isPlaying, Is.False);
+                manager.Tick(realtime + 0.4d + waited, 0.05f);
+
+                AssertNormalized(fixture.BgmZero);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(162),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_SuspensionPausesMidTrackAndNeverRestartsAfterEnded()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(163));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 163, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                manager.SetHostSuspended(true);
+                manager.Tick(realtime + 0.5d, 0.1f);
+                Assert.That(fixture.BgmZero.isPlaying, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(163),
+                    new OrpheusAudioKey(163),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                manager.SetHostSuspended(false);
+                Assert.That(fixture.BgmZero.isPlaying, Is.True);
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                manager.Tick(realtime + 0.6d, 0.1f);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(163),
+                    new OrpheusAudioKey(163),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 0.7d, 0.1f);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(163),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                manager.SetHostSuspended(true);
+                manager.SetHostSuspended(false);
+                fixture.Host.HandleApplicationFocusChanged(false);
+                fixture.Host.HandleApplicationFocusChanged(true);
+                manager.Tick(realtime + 0.8d, 0.1f);
+
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(163),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_RecoveryRebuildsWhilePlayingButNeverRestartsAfterEnded()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(164));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 164, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                fixture.Host.RecordAudioConfigurationChanged(true);
+                fixture.Host.ConsumePendingAudioConfigurationChanges();
+                manager.Tick(realtime + 0.5d, 0.1f);
+                Assert.That(fixture.BgmZero.clip, Is.Not.Null);
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(164),
+                    new OrpheusAudioKey(164),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 0.6d, 0.1f);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(164),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                fixture.Host.RecordAudioConfigurationChanged(true);
+                fixture.Host.ConsumePendingAudioConfigurationChanges();
+                manager.Tick(realtime + 0.7d, 0.1f);
+
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(164),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_SameKeyIdempotencyToggleLoopAndNonBgmMutations()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(
+                    fixture.CreateBgmEvent(165),
+                    fixture.CreatePlaybackEvent(
+                        265,
+                        OrpheusPlaybackKind.ProfileAmbience,
+                        OrpheusLoadPolicy.PersistentStream,
+                        category: OrpheusCategory.Ambience));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 165, playOnce: false));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+                Assert.That(fixture.BgmZero.loop, Is.True);
+
+                // Toggle loop -> playOnce in-place without crossfade or restart.
+                manager.ApplyProfile(BgmIntent(1, 165, playOnce: true));
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(165),
+                    new OrpheusAudioKey(165),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                // Toggle playOnce -> loop in-place while playing.
+                manager.ApplyProfile(BgmIntent(1, 165, playOnce: false));
+                Assert.That(fixture.BgmZero.loop, Is.True);
+
+                // Flip back to playOnce and let it complete naturally.
+                manager.ApplyProfile(BgmIntent(1, 165, playOnce: true));
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 0.5d, 0.1f);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(165),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                // Repeat identical, BaseState change, ProfileAmbience change, Overlay keep BgmEnded.
+                manager.ApplyProfile(BgmIntent(1, 165, playOnce: true));
+                manager.ApplyProfile(new OrpheusAudioProfileIntent(
+                    2,
+                    OrpheusBaseState.Combat,
+                    new OrpheusAudioKey(165),
+                    new OrpheusAudioKey(265),
+                    playBgmOnce: true));
+                manager.SetOverlay(OrpheusOverlay.Menu, true);
+                manager.Tick(realtime + 0.6d, 0.1f);
+                AssertNormalized(fixture.BgmZero);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(165),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                // Same-key true -> false after ended clears BgmEnded and starts looping.
+                manager.ApplyProfile(new OrpheusAudioProfileIntent(
+                    2,
+                    OrpheusBaseState.Combat,
+                    new OrpheusAudioKey(165),
+                    new OrpheusAudioKey(265),
+                    playBgmOnce: false));
+                manager.Tick(realtime + 0.7d, 0.1f);
+                Assert.That(fixture.BgmZero.loop, Is.True);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(165),
+                    new OrpheusAudioKey(165),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_ShortIncomingTrackEndingDuringCrossfadeWaitsForOutgoingFadeAndHandlesSuspend()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(166), fixture.CreateBgmEvent(167));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 166, playOnce: false));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                manager.ApplyProfile(BgmIntent(2, 167, playOnce: true));
+                manager.Tick(realtime + 0.41d, 0.01f);
+                manager.Tick(realtime + 0.51d, 0.1f);
+                Assert.That(fixture.BgmOne.loop, Is.False);
+
+                // Incoming track ends mid-crossfade while outgoing 166 still has gain.
+                fixture.BgmOne.Stop();
+                manager.Tick(realtime + 0.52d, 0.01f);
+
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(167),
+                    new OrpheusAudioKey(166),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                manager.Tick(realtime + 1.0d, 0.5f);
+                AssertNormalized(fixture.BgmZero);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(167),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                // Second phase: suspension while outgoing stop-fade tail is draining clears tail and sets BgmEnded.
+                manager.ApplyProfile(BgmIntent(3, 166, playOnce: false));
+                manager.Tick(realtime + 1.1d, 0f);
+                manager.Tick(realtime + 1.5d, 0.4f);
+                manager.ApplyProfile(BgmIntent(4, 167, playOnce: true));
+                manager.Tick(realtime + 1.51d, 0.01f);
+                manager.Tick(realtime + 1.61d, 0.1f);
+                fixture.BgmOne.Stop();
+                manager.Tick(realtime + 1.62d, 0.01f);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(167),
+                    new OrpheusAudioKey(166),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+
+                manager.SetHostSuspended(true);
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(167),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                manager.SetHostSuspended(false);
+                manager.Tick(realtime + 1.72d, 0.1f);
+                AssertNormalized(fixture.BgmZero);
+                AssertNormalized(fixture.BgmOne);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(167),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_StopAllClearsOnMusicOrMasterAndPreservesOnAmbience()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(168));
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 168, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 0.5d, 0.1f);
+
+                manager.StopAll(OrpheusBus.Ambience);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(168),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: true);
+
+                manager.StopAll(OrpheusBus.Music);
+                AssertBgmDiagnostics(
+                    manager,
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: false);
+
+                manager.ApplyProfile(BgmIntent(2, 168, playOnce: true));
+                manager.Tick(realtime + 0.6d, 0f);
+                manager.Tick(realtime + 1.0d, 0.4f);
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 1.1d, 0.1f);
+                Assert.That(manager.TryGetDiagnostics(out var endedBeforeMaster), Is.True);
+                Assert.That(endedBeforeMaster.BgmEnded, Is.True);
+
+                manager.StopAll(OrpheusBus.Master);
+                AssertBgmDiagnostics(
+                    manager,
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: false);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        [Test]
+        public void ProfileBgm_PlayOnce_RetainedPreviousNonLoopingSourceEndingDuringFailedNextTargetDoesNotReportBgmEnded()
+        {
+            using (var fixture = new SessionFixture())
+            {
+                fixture.SetEvents(fixture.CreateBgmEvent(169), fixture.CreateBgmEvent(170));
+                fixture.SetClipState(0, OrpheusClipLoadState.Loaded);
+                fixture.SetClipState(1, OrpheusClipLoadState.Unloaded);
+                var manager = fixture.CreateReadyManager(out _);
+                var realtime = Time.realtimeSinceStartupAsDouble + 0.1d;
+
+                manager.ApplyProfile(BgmIntent(1, 169, playOnce: true));
+                manager.Tick(realtime, 0f);
+                manager.Tick(realtime + 0.4d, 0.4f);
+
+                manager.ApplyProfile(BgmIntent(2, 170, playOnce: true));
+                fixture.SetClipState(1, OrpheusClipLoadState.Failed);
+                manager.Tick(realtime + 0.5d, 0.1f);
+
+                fixture.BgmZero.Stop();
+                manager.Tick(realtime + 0.6d, 0.1f);
+
+                AssertNormalized(fixture.BgmZero);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(170),
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid,
+                    0,
+                    expectedBgmEnded: false);
+
+                // Retrying the failed target then clearing with Invalid must cancel load/stall observation,
+                // and re-applying 170 after Loaded must start playback cleanly.
+                fixture.SetClipState(1, OrpheusClipLoadState.Unloaded);
+                manager.ApplyProfile(BgmIntent(2, 170, playOnce: true));
+                Assert.That(fixture.GetClipRequestCount(1), Is.EqualTo(2));
+                fixture.SetClipState(1, OrpheusClipLoadState.Loading);
+                manager.ApplyProfile(new OrpheusAudioProfileIntent(
+                    3,
+                    OrpheusBaseState.Peace,
+                    OrpheusAudioKey.Invalid,
+                    OrpheusAudioKey.Invalid));
+                manager.Tick(realtime + 3.5d, 0.1f);
+                Assert.That(manager.TryGetDiagnostics(out var afterClear), Is.True);
+                Assert.That(afterClear.Counters.LoadStalled, Is.Zero);
+
+                fixture.SetClipState(1, OrpheusClipLoadState.Loaded);
+                manager.ApplyProfile(BgmIntent(4, 170, playOnce: true));
+                manager.Tick(realtime + 3.6d, 0.1f);
+                Assert.That(fixture.BgmZero.loop, Is.False);
+                AssertBgmDiagnostics(
+                    manager,
+                    new OrpheusAudioKey(170),
+                    new OrpheusAudioKey(170),
+                    OrpheusAudioKey.Invalid,
+                    1,
+                    expectedBgmEnded: false);
+                DisposeBound(fixture, manager);
+            }
+        }
+
+        private static OrpheusAudioProfileIntent BgmIntent(
+            uint profileId,
+            ushort key,
+            bool playOnce = false)
         {
             return new OrpheusAudioProfileIntent(
                 profileId,
                 OrpheusBaseState.Peace,
                 new OrpheusAudioKey(key),
-                OrpheusAudioKey.Invalid);
+                OrpheusAudioKey.Invalid,
+                playOnce);
         }
 
         private static void AssertBgmDiagnostics(
@@ -644,13 +1154,15 @@ namespace Orpheus.Audio.Tests
             OrpheusAudioKey desired,
             OrpheusAudioKey current,
             OrpheusAudioKey target,
-            byte activeCount)
+            byte activeCount,
+            bool expectedBgmEnded = false)
         {
             Assert.That(manager.TryGetDiagnostics(out var diagnostics), Is.True);
             Assert.That(diagnostics.DesiredBgmKey, Is.EqualTo(desired));
             Assert.That(diagnostics.CurrentBgmKey, Is.EqualTo(current));
             Assert.That(diagnostics.TargetBgmKey, Is.EqualTo(target));
             Assert.That(diagnostics.BgmActiveCount, Is.EqualTo(activeCount));
+            Assert.That(diagnostics.BgmEnded, Is.EqualTo(expectedBgmEnded));
         }
 
         private sealed partial class SessionFixture
@@ -665,6 +1177,15 @@ namespace Orpheus.Audio.Tests
                     OrpheusPlaybackKind.Bgm,
                     OrpheusLoadPolicy.PersistentStream,
                     category: OrpheusCategory.Music);
+            }
+
+            internal OrpheusAudioEvent CreateShortBgmEvent(ushort key, int sampleCount)
+            {
+                var bgm = CreateBgmEvent(key);
+                var shortClip = AudioClip.Create("ShortBgmClip" + key, sampleCount, 1, 48000, false);
+                _playbackTestObjects.Add(shortClip);
+                SetField(bgm, "_clips", new[] { shortClip });
+                return bgm;
             }
 
             internal void SetClipState(int flattenedClipIndex, OrpheusClipLoadState state)

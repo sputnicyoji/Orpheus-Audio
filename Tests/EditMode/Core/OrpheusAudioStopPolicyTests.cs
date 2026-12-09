@@ -115,6 +115,36 @@ namespace Orpheus.Audio.Core.Tests
         }
 
         [Test]
+        public void ProjectProfileIntent_ClearsPlayBgmOnceWithBgmAndPreservesOtherwise()
+        {
+            var playOnce = new OrpheusAudioProfileIntent(
+                77u,
+                OrpheusBaseState.Combat,
+                CurrentKey,
+                PendingKey,
+                playBgmOnce: true);
+
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.Music).PlayBgmOnce,
+                Is.False);
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.Master).PlayBgmOnce,
+                Is.False);
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.Ambience).PlayBgmOnce,
+                Is.True);
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.SfxCombat).PlayBgmOnce,
+                Is.True);
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.SfxWorld).PlayBgmOnce,
+                Is.True);
+            Assert.That(
+                OrpheusAudioStopPolicy.ProjectProfileIntent(playOnce, OrpheusBus.SfxUi).PlayBgmOnce,
+                Is.True);
+        }
+
+        [Test]
         public void EvaluateTransient_UsesIndependentCurrentAndPendingCategories()
         {
             var playing = CreatePlaying(OrpheusCategory.SfxWorld);

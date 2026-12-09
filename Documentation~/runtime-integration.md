@@ -26,7 +26,7 @@ Generate typed keys before adding that final reference to a new Host.
 
 ## Public Contract v1
 
-Package `0.4.0` freezes the supported owners listed below, their method
+Package `0.5.0` freezes the supported owners listed below, their method
 signatures, serialized Host asset fields, and the deterministic generated
 `OrpheusAudioKeys` shape. Types not exposed by those owners are implementation
 details. Do not construct Catalog entries, authoring policy values, clip
@@ -170,6 +170,23 @@ Use `OrpheusAudioKey.Invalid` to request no BGM or no Profile Ambience.
 `profileId` must be non-zero for public intent. Invalid intent rejects
 atomically. Repeating identical intent is a no-op except for the defined
 failed-load retry.
+
+To play a BGM track once and detect its natural completion without allocations
+or wall-clock timer drift across suspension or async loading:
+
+```csharp
+manager.ApplyProfile(new OrpheusAudioProfileIntent(
+    profileId,
+    OrpheusBaseState.Peace,
+    OrpheusAudioKeys.TrackA,
+    OrpheusAudioKey.Invalid,
+    playBgmOnce: true));
+
+if (manager.TryGetDiagnostics(out var diagnostics) && diagnostics.BgmEnded)
+{
+    // Schedule the Host silence gap, then apply the next BGM key.
+}
+```
 
 Overlays are independent:
 
