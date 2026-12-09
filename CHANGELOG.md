@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0] - 2026-12-09
+
+- Added `OrpheusAudioProfileIntent` 5-argument constructor and
+  `PlayBgmOnce` property (`false` by default via the 4-argument constructor),
+  plus `OrpheusAudioDiagnostics.BgmEnded` backed by `Reserved0` bit `0` without
+  changing the `224`-byte diagnostics layout or `SerializationAbi.v1`
+  ([issue 22](https://github.com/sputnicyoji/Orpheus-Audio/issues/22)).
+  Play-once BGM tracks configure `loop = false`, release their source and raise
+  `BgmEnded` upon natural completion, drain any remaining crossfade outgoing tail
+  before asserting `BgmEnded`, and never restart across Transport Suspension or
+  Configuration Recovery until the desired BGM changes or `PlayBgmOnce` switches
+  back to `false`.
+
 ## [0.4.0] - 2026-12-03
 
 - Added `OrpheusSuspensionReason.HostSuspended` (`8`) and

@@ -38,15 +38,33 @@ namespace Orpheus.Audio
             }
 
             var previous = _profileState;
-            var bgmChanged = previous.Intent.BgmKey != decision.State.Intent.BgmKey;
+            var bgmKeyChanged = previous.Intent.BgmKey != decision.State.Intent.BgmKey;
+            var bgmPlayOnceChanged =
+                !bgmKeyChanged &&
+                decision.State.Intent.BgmKey.IsValid &&
+                previous.Intent.PlayBgmOnce != decision.State.Intent.PlayBgmOnce;
             var profileAmbienceChanged =
                 previous.Intent.ProfileAmbienceKey != decision.State.Intent.ProfileAmbienceKey;
             _profileState = decision.State;
             _lastCommittedProfileState = decision.State;
-            if (bgmChanged)
+            if (bgmKeyChanged)
+            {
+                _bgmEnded = false;
+                _bgmNaturalEndPending = false;
+                _bgmFailedBlocked = false;
+                _bgmRetryRequested = false;
+                ReconcileCommittedBgmIntent(decision.State.Intent.BgmKey);
+            }
+            else if (bgmPlayOnceChanged)
             {
                 _bgmFailedBlocked = false;
                 _bgmRetryRequested = false;
+                if (!decision.State.Intent.PlayBgmOnce)
+                {
+                    _bgmEnded = false;
+                    _bgmNaturalEndPending = false;
+                }
+
                 ReconcileCommittedBgmIntent(decision.State.Intent.BgmKey);
             }
 

@@ -31,7 +31,7 @@ Pinned Git revision:
 ```json
 {
   "dependencies": {
-    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.4.0"
+    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.5.0"
   }
 }
 ```
@@ -46,7 +46,7 @@ Manager resolution and script compilation finish.
 3. Open `Samples`.
 4. Import `Playable One Shot`.
 5. Open the imported
-   `Assets/Samples/Orpheus Audio/0.4.0/Playable One Shot` directory.
+   `Assets/Samples/Orpheus Audio/0.5.0/Playable One Shot` directory.
 
 Unity owns the imported copy. Package updates do not overwrite it.
 

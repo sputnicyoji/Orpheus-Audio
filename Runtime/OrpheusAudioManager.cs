@@ -308,7 +308,8 @@ namespace Orpheus.Audio
                 BgmActiveCount,
                 ProfileAmbienceActiveCount,
                 GlobalLoopActiveCount,
-                counters);
+                counters,
+                _lifecycle == OrpheusAudioLifecycle.Running && IsCurrentDesiredBgmEnded);
             return true;
         }
 

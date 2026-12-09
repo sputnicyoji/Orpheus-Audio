@@ -151,6 +151,9 @@ namespace Orpheus.Audio
             ClearTransientRecoveryExecution();
 
             var bgmWasFailed = _bgmFailedBlocked;
+            var bgmWasEnded = (_bgmEnded || _bgmNaturalEndPending) &&
+                              _profileState.Intent.BgmKey.IsValid &&
+                              _profileState.Intent.PlayBgmOnce;
             var profileAmbienceWasFailed = _profileAmbienceFailedBlocked;
             PrepareBgmForRecovery();
             PrepareProfileAmbienceForRecovery();
@@ -163,7 +166,7 @@ namespace Orpheus.Audio
                 return;
             }
 
-            RebuildBgmAfterRecovery(bgmWasFailed);
+            RebuildBgmAfterRecovery(bgmWasFailed, bgmWasEnded);
             if (_lifecycle != OrpheusAudioLifecycle.Running)
             {
                 return;
@@ -259,8 +262,16 @@ namespace Orpheus.Audio
             }
         }
 
-        private void RebuildBgmAfterRecovery(bool wasFailed)
+        private void RebuildBgmAfterRecovery(bool wasFailed, bool wasEnded)
         {
+            if (wasEnded)
+            {
+                _bgmNaturalEndPending = false;
+                _bgmEnded = true;
+                _bgmFailedBlocked = false;
+                return;
+            }
+
             var desiredKey = _profileState.Intent.BgmKey;
             var retryClaimed = OrpheusAudioRecoveryPolicy.TryClaimRetry(
                 _recoveryGeneration,

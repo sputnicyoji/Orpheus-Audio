@@ -179,7 +179,8 @@ namespace Orpheus.Audio.Core
             return left.ProfileId == right.ProfileId &&
                    left.BaseState == right.BaseState &&
                    left.BgmKey == right.BgmKey &&
-                   left.ProfileAmbienceKey == right.ProfileAmbienceKey;
+                   left.ProfileAmbienceKey == right.ProfileAmbienceKey &&
+                   left.PlayBgmOnce == right.PlayBgmOnce;
         }
     }
 

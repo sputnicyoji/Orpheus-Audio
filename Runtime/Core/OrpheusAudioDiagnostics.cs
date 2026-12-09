@@ -80,6 +80,8 @@ namespace Orpheus.Audio.Core
     [StructLayout(LayoutKind.Sequential, Pack = 8, Size = 224)]
     public readonly struct OrpheusAudioDiagnostics
     {
+        private const byte Reserved0BgmEndedBit = 1;
+
         public readonly uint SchemaVersion;
         public readonly uint ProfileId;
         public readonly int ConfiguredRealVoiceLimit;
@@ -139,7 +141,8 @@ namespace Orpheus.Audio.Core
             byte bgmActiveCount,
             byte profileAmbienceActiveCount,
             byte globalLoopActiveCount,
-            OrpheusAudioDiagnosticsCounters counters)
+            OrpheusAudioDiagnosticsCounters counters,
+            bool bgmEnded = false)
         {
             SchemaVersion = 1;
             ProfileId = profileId;
@@ -168,7 +171,7 @@ namespace Orpheus.Audio.Core
             BgmActiveCount = bgmActiveCount;
             ProfileAmbienceActiveCount = profileAmbienceActiveCount;
             GlobalLoopActiveCount = globalLoopActiveCount;
-            Reserved0 = 0;
+            Reserved0 = bgmEnded ? Reserved0BgmEndedBit : (byte)0;
             Reserved1 = 0;
             Reserved2 = 0;
             Counters = counters;
@@ -183,5 +186,6 @@ namespace Orpheus.Audio.Core
         public bool MenuOverlayEnabled => (Overlay & OrpheusOverlay.Menu) != 0;
         public bool PauseOverlayEnabled => (Overlay & OrpheusOverlay.Pause) != 0;
         public bool ConfigurationRecoveryPending => RecoveryPendingReasons != OrpheusRecoveryPendingReason.None;
+        public bool BgmEnded => (Reserved0 & Reserved0BgmEndedBit) != 0;
     }
 }

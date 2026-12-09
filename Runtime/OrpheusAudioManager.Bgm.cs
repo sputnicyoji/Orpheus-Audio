@@ -8,14 +8,31 @@ namespace Orpheus.Audio
     public sealed partial class OrpheusAudioManager
     {
         private OrpheusPersistentDirectorExecutionState _bgmDirector;
+        private bool _bgmEnded;
+        private bool _bgmNaturalEndPending;
 
         private void InitializeBgmDirector()
         {
             _bgmDirector.Initialize();
+            _bgmEnded = false;
+            _bgmNaturalEndPending = false;
         }
+
+        private bool IsCurrentDesiredBgmEnded =>
+            _bgmEnded &&
+            _profileState.Intent.BgmKey.IsValid &&
+            _profileState.Intent.PlayBgmOnce &&
+            !HasBgmSources;
 
         private void ReconcileCommittedBgmIntent(OrpheusAudioKey desiredKey)
         {
+            if ((_bgmEnded || _bgmNaturalEndPending) &&
+                desiredKey.IsValid &&
+                _profileState.Intent.PlayBgmOnce)
+            {
+                return;
+            }
+
             var view = new OrpheusPersistentDirectorView(
                 _bgmDirector.Phase,
                 GetBgmSourceKey(_bgmDirector.CurrentSourceIndex),
@@ -30,6 +47,7 @@ namespace Orpheus.Audio
             var decision = OrpheusAudioPersistentDirectorPolicy.EvaluateIntent(view, desiredKey);
             if (decision.Action == OrpheusPersistentDirectorAction.None)
             {
+                SyncDesiredBgmSourceLoop(desiredKey, _profileState.Intent.PlayBgmOnce);
                 return;
             }
 
@@ -79,6 +97,10 @@ namespace Orpheus.Audio
             }
 
             RequestBgmLoadFromIntent();
+            if (_lifecycle == OrpheusAudioLifecycle.Running)
+            {
+                SyncDesiredBgmSourceLoop(desiredKey, _profileState.Intent.PlayBgmOnce);
+            }
         }
 
         private void RetryBlockedBgmIntent()
@@ -112,6 +134,10 @@ namespace Orpheus.Audio
             }
 
             RequestBgmLoadFromIntent();
+            if (_lifecycle == OrpheusAudioLifecycle.Running)
+            {
+                SyncDesiredBgmSourceLoop(desiredKey, _profileState.Intent.PlayBgmOnce);
+            }
         }
 
         private void TickBgm(double realtime, float activeDelta)
@@ -120,6 +146,15 @@ namespace Orpheus.Audio
             if (_lifecycle != OrpheusAudioLifecycle.Running)
             {
                 return;
+            }
+
+            if (GetTransportState() == OrpheusTransportState.Active)
+            {
+                ObserveBgmNaturalCompletion();
+                if (_lifecycle != OrpheusAudioLifecycle.Running)
+                {
+                    return;
+                }
             }
 
             PollBgmLoading(realtime);
@@ -353,7 +388,8 @@ namespace Orpheus.Audio
                     source,
                     route,
                     clip,
-                    entry.Policy.Voice.Priority);
+                    entry.Policy.Voice.Priority,
+                    !_profileState.Intent.PlayBgmOnce);
                 source.Play();
                 SetBgmSourceState(sourceIndex, key, entry.Policy.Volume.Minimum, 0f);
                 CancelBgmLoading();
@@ -384,16 +420,236 @@ namespace Orpheus.Audio
             AudioSource source,
             AudioMixerGroup route,
             AudioClip clip,
-            byte priority)
+            byte priority,
+            bool loop)
         {
             OrpheusAudioSourceNormalizer.Normalize(source);
             source.clip = clip;
-            source.loop = true;
+            source.loop = loop;
             source.volume = 0f;
             source.pitch = 1f;
             source.priority = priority;
             source.outputAudioMixerGroup = route;
             source.spatialBlend = 0f;
+        }
+
+        private void SyncDesiredBgmSourceLoop(OrpheusAudioKey desiredKey, bool playOnce)
+        {
+            if (!desiredKey.IsValid)
+            {
+                return;
+            }
+
+            var hasZero = _bgmDirector.SourceZeroKey == desiredKey;
+            var hasOne = _bgmDirector.SourceOneKey == desiredKey;
+            if (!hasZero && !hasOne)
+            {
+                return;
+            }
+
+            var carrierReason = ValidateCarrier();
+            if (carrierReason != OrpheusAudioDisableReason.None)
+            {
+                FailClosed(carrierReason);
+                return;
+            }
+
+            try
+            {
+                var expectedLoop = !playOnce;
+                if (hasZero)
+                {
+                    var sourceZero = GetBgmSource(0);
+                    if (sourceZero == null)
+                    {
+                        FailClosed(OrpheusAudioDisableReason.OwnedSourceDestroyed);
+                        return;
+                    }
+
+                    sourceZero.loop = expectedLoop;
+                }
+
+                if (hasOne)
+                {
+                    var sourceOne = GetBgmSource(1);
+                    if (sourceOne == null)
+                    {
+                        FailClosed(OrpheusAudioDisableReason.OwnedSourceDestroyed);
+                        return;
+                    }
+
+                    sourceOne.loop = expectedLoop;
+                }
+            }
+            catch (Exception exception) when (!IsCatastrophic(exception))
+            {
+                FailClosed(OrpheusAudioDisableReason.UnexpectedRuntimeException);
+            }
+        }
+
+        private void ObserveBgmNaturalCompletion()
+        {
+            if (!HasBgmSources)
+            {
+                return;
+            }
+
+            var carrierReason = ValidateCarrier();
+            if (carrierReason != OrpheusAudioDisableReason.None)
+            {
+                FailClosed(carrierReason);
+                return;
+            }
+
+            for (var sourceIndex = 0; sourceIndex < 2; sourceIndex++)
+            {
+                var sourceKey = GetBgmSourceKey(sourceIndex);
+                if (!sourceKey.IsValid)
+                {
+                    continue;
+                }
+
+                AudioSource source;
+                bool isLooping;
+                bool isPlaying;
+                try
+                {
+                    source = GetBgmSource(sourceIndex);
+                    if (source == null)
+                    {
+                        FailClosed(OrpheusAudioDisableReason.OwnedSourceDestroyed);
+                        return;
+                    }
+
+                    isLooping = source.loop;
+                    isPlaying = source.isPlaying;
+                }
+                catch (Exception exception) when (!IsCatastrophic(exception))
+                {
+                    FailClosed(OrpheusAudioDisableReason.UnexpectedRuntimeException);
+                    return;
+                }
+
+                if (isLooping || isPlaying)
+                {
+                    continue;
+                }
+
+                var desiredKey = _profileState.Intent.BgmKey;
+                if (sourceKey == desiredKey &&
+                    desiredKey.IsValid &&
+                    _profileState.Intent.PlayBgmOnce)
+                {
+                    CompleteDesiredPlayOnceBgmSource(sourceIndex, source);
+                    return;
+                }
+
+                if (sourceKey != desiredKey &&
+                    (_bgmDirector.Phase == OrpheusPersistentDirectorPhase.Holding ||
+                     _bgmDirector.Phase == OrpheusPersistentDirectorPhase.Loading))
+                {
+                    ReleaseCompletedSecondaryBgmSource(sourceIndex, source);
+                    return;
+                }
+            }
+        }
+
+        private void CompleteDesiredPlayOnceBgmSource(int sourceIndex, AudioSource source)
+        {
+            AdvanceBgmGeneration();
+            CancelBgmLoading();
+            _bgmDirector.QueuedKey = OrpheusAudioKey.Invalid;
+
+            try
+            {
+                OrpheusAudioSourceNormalizer.Normalize(source);
+                SetBgmSourceState(sourceIndex, OrpheusAudioKey.Invalid, 0f, 0f);
+            }
+            catch (Exception exception) when (!IsCatastrophic(exception))
+            {
+                FailClosed(OrpheusAudioDisableReason.UnexpectedRuntimeException);
+                return;
+            }
+
+            var otherIndex = 1 - sourceIndex;
+            if (GetBgmSourceKey(otherIndex).IsValid)
+            {
+                try
+                {
+                    var otherSource = GetBgmSource(otherIndex);
+                    if (otherSource == null)
+                    {
+                        FailClosed(OrpheusAudioDisableReason.OwnedSourceDestroyed);
+                        return;
+                    }
+
+                    if (otherSource.isPlaying)
+                    {
+                        _bgmDirector.CurrentSourceIndex = otherIndex;
+                        _bgmDirector.TargetSourceIndex = -1;
+                        _bgmNaturalEndPending = true;
+                        _bgmEnded = false;
+                        BeginBgmStop();
+                        return;
+                    }
+
+                    OrpheusAudioSourceNormalizer.Normalize(otherSource);
+                    SetBgmSourceState(otherIndex, OrpheusAudioKey.Invalid, 0f, 0f);
+                }
+                catch (Exception exception) when (!IsCatastrophic(exception))
+                {
+                    FailClosed(OrpheusAudioDisableReason.UnexpectedRuntimeException);
+                    return;
+                }
+            }
+
+            _bgmDirector.CurrentSourceIndex = -1;
+            _bgmDirector.TargetSourceIndex = -1;
+            _bgmDirector.TransitionStartGainZero = 0f;
+            _bgmDirector.TransitionStartGainOne = 0f;
+            _bgmDirector.TransitionElapsed = 0f;
+            _bgmDirector.CrossfadeProgress = 0f;
+            _bgmDirector.TransitionGeneration = 0u;
+            _bgmDirector.Phase = OrpheusPersistentDirectorPhase.Idle;
+            _bgmNaturalEndPending = false;
+            _bgmEnded = true;
+        }
+
+        private void ReleaseCompletedSecondaryBgmSource(int sourceIndex, AudioSource source)
+        {
+            AdvanceBgmGeneration();
+            try
+            {
+                OrpheusAudioSourceNormalizer.Normalize(source);
+                SetBgmSourceState(sourceIndex, OrpheusAudioKey.Invalid, 0f, 0f);
+            }
+            catch (Exception exception) when (!IsCatastrophic(exception))
+            {
+                FailClosed(OrpheusAudioDisableReason.UnexpectedRuntimeException);
+                return;
+            }
+
+            if (_bgmDirector.CurrentSourceIndex == sourceIndex)
+            {
+                _bgmDirector.CurrentSourceIndex = -1;
+            }
+
+            if (_bgmDirector.TargetSourceIndex == sourceIndex)
+            {
+                _bgmDirector.TargetSourceIndex = -1;
+            }
+
+            if (!HasBgmSources)
+            {
+                _bgmDirector.TransitionStartGainZero = 0f;
+                _bgmDirector.TransitionStartGainOne = 0f;
+                _bgmDirector.TransitionElapsed = 0f;
+                _bgmDirector.CrossfadeProgress = 0f;
+                _bgmDirector.TransitionGeneration = 0u;
+                _bgmDirector.Phase = _bgmDirector.LoadingKey.IsValid
+                    ? OrpheusPersistentDirectorPhase.Loading
+                    : OrpheusPersistentDirectorPhase.Idle;
+            }
         }
 
         private void AdvanceBgmTransition(float activeDelta)
@@ -509,6 +765,13 @@ namespace Orpheus.Audio
                     _bgmDirector.CrossfadeProgress = 0f;
                     _bgmDirector.TransitionGeneration = 0u;
                     _bgmDirector.Phase = OrpheusPersistentDirectorPhase.Idle;
+                    if (_bgmNaturalEndPending &&
+                        _profileState.Intent.BgmKey.IsValid &&
+                        _profileState.Intent.PlayBgmOnce)
+                    {
+                        _bgmNaturalEndPending = false;
+                        _bgmEnded = true;
+                    }
                 }
 
                 return;
@@ -548,6 +811,13 @@ namespace Orpheus.Audio
                 _bgmDirector.CurrentSourceIndex = -1;
                 _bgmDirector.TargetSourceIndex = -1;
                 _bgmDirector.Phase = OrpheusPersistentDirectorPhase.Idle;
+                if (_bgmNaturalEndPending &&
+                    _profileState.Intent.BgmKey.IsValid &&
+                    _profileState.Intent.PlayBgmOnce)
+                {
+                    _bgmNaturalEndPending = false;
+                    _bgmEnded = true;
+                }
             }
         }
 
@@ -766,6 +1036,8 @@ namespace Orpheus.Audio
             _bgmDirector.TransitionGeneration = 0u;
             _bgmDirector.LoadRequestIssued = false;
             _bgmDirector.FailureReported = false;
+            _bgmEnded = false;
+            _bgmNaturalEndPending = false;
             if (advanceGeneration)
             {
                 AdvanceBgmGeneration();

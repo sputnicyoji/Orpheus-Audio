@@ -1,6 +1,7 @@
 # Public Contract v1. Updating this file requires a compatibility decision.
 C|Orpheus.Audio.Core.OrpheusAudioKey|0:value:System.UInt16
 C|Orpheus.Audio.Core.OrpheusAudioProfileIntent|0:profileId:System.UInt32,1:baseState:Orpheus.Audio.Core.OrpheusBaseState,2:bgmKey:Orpheus.Audio.Core.OrpheusAudioKey,3:profileAmbienceKey:Orpheus.Audio.Core.OrpheusAudioKey
+C|Orpheus.Audio.Core.OrpheusAudioProfileIntent|0:profileId:System.UInt32,1:baseState:Orpheus.Audio.Core.OrpheusBaseState,2:bgmKey:Orpheus.Audio.Core.OrpheusAudioKey,3:profileAmbienceKey:Orpheus.Audio.Core.OrpheusAudioKey,4:playBgmOnce:System.Boolean
 C|Orpheus.Audio.Core.OrpheusAudioUserGains|0:master:System.Single,1:music:System.Single,2:sfxCombat:System.Single,3:sfxWorld:System.Single,4:sfxUi:System.Single,5:ambience:System.Single
 C|Orpheus.Audio.Editor.OrpheusAudioAuthoringProfile|
 C|Orpheus.Audio.Editor.OrpheusAudioKeyManifest|
@@ -212,6 +213,7 @@ LF|Orpheus.Audio.Core.OrpheusAudioProfileIntent|order=0|name=<ProfileId>k__Backi
 LF|Orpheus.Audio.Core.OrpheusAudioProfileIntent|order=1|name=<BaseState>k__BackingField|type=Orpheus.Audio.Core.OrpheusBaseState
 LF|Orpheus.Audio.Core.OrpheusAudioProfileIntent|order=2|name=<BgmKey>k__BackingField|type=Orpheus.Audio.Core.OrpheusAudioKey
 LF|Orpheus.Audio.Core.OrpheusAudioProfileIntent|order=3|name=<ProfileAmbienceKey>k__BackingField|type=Orpheus.Audio.Core.OrpheusAudioKey
+LF|Orpheus.Audio.Core.OrpheusAudioProfileIntent|order=4|name=<PlayBgmOnce>k__BackingField|type=System.Boolean
 LF|Orpheus.Audio.Core.OrpheusAudioUserGains|order=0|name=<Master>k__BackingField|type=System.Single
 LF|Orpheus.Audio.Core.OrpheusAudioUserGains|order=1|name=<Music>k__BackingField|type=System.Single
 LF|Orpheus.Audio.Core.OrpheusAudioUserGains|order=2|name=<SfxCombat>k__BackingField|type=System.Single
@@ -287,6 +289,7 @@ M|Orpheus.Audio.OrpheusBootstrapAuthority.GetHashCode|instance|generic=0|params=
 M|Orpheus.Audio.OrpheusBootstrapAuthority.op_Equality|static|generic=0|params=0:left:Orpheus.Audio.OrpheusBootstrapAuthority,1:right:Orpheus.Audio.OrpheusBootstrapAuthority|return=System.Boolean
 M|Orpheus.Audio.OrpheusBootstrapAuthority.op_Inequality|static|generic=0|params=0:left:Orpheus.Audio.OrpheusBootstrapAuthority,1:right:Orpheus.Audio.OrpheusBootstrapAuthority|return=System.Boolean
 P|Orpheus.Audio.Core.OrpheusAudioDiagnostics.ActivationReady|type=System.Boolean|index=|get=true|set=false|static=false
+P|Orpheus.Audio.Core.OrpheusAudioDiagnostics.BgmEnded|type=System.Boolean|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioDiagnostics.BootstrapHydrated|type=System.Boolean|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioDiagnostics.ConfigurationRecoveryPending|type=System.Boolean|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioDiagnostics.HostReady|type=System.Boolean|index=|get=true|set=false|static=false
@@ -304,6 +307,7 @@ P|Orpheus.Audio.Core.OrpheusAudioKey.IsValid|type=System.Boolean|index=|get=true
 P|Orpheus.Audio.Core.OrpheusAudioKey.Value|type=System.UInt16|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioProfileIntent.BaseState|type=Orpheus.Audio.Core.OrpheusBaseState|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioProfileIntent.BgmKey|type=Orpheus.Audio.Core.OrpheusAudioKey|index=|get=true|set=false|static=false
+P|Orpheus.Audio.Core.OrpheusAudioProfileIntent.PlayBgmOnce|type=System.Boolean|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioProfileIntent.ProfileAmbienceKey|type=Orpheus.Audio.Core.OrpheusAudioKey|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioProfileIntent.ProfileId|type=System.UInt32|index=|get=true|set=false|static=false
 P|Orpheus.Audio.Core.OrpheusAudioUserGains.Ambience|type=System.Single|index=|get=true|set=false|static=false

@@ -4,7 +4,7 @@ The Host Manifest, Audio Events, Catalog, Settings, Runtime Host prefab, and
 Listener Scenes form one validated authoring set. Runtime never scans the
 project to discover content.
 
-Public Contract v1 in package `0.4.0` freezes the serialized field identities
+Public Contract v1 in package `0.5.0` freezes the serialized field identities
 for these Host assets. Upgrade through the package changelog and migration
 guide. Do not rename fields or rewrite package assets through reflection.
 
@@ -31,7 +31,7 @@ assets and Catalog.
 ## Authoring automation
 
 This is the M1 authoring workflow. Its recipe, enrollment, output, and command
-contracts remain stable across the `0.3` package line.
+contracts remain stable across the `0.5` package line.
 
 Exactly one Validation Profile in the project may be pending or enrolled,
 regardless of whether it is enabled. Every other profile remains manual.

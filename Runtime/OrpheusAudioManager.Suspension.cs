@@ -120,15 +120,24 @@ namespace Orpheus.Audio
             {
                 StopAndClearTransientExecution();
                 SuspendGlobalLoopSources();
-                if (!_profileState.Intent.BgmKey.IsValid)
+                if (!_profileState.Intent.BgmKey.IsValid || _bgmEnded || _bgmNaturalEndPending)
                 {
                     CancelBgmLoading();
                 }
 
+                var suspendBgmKey = (_bgmEnded || _bgmNaturalEndPending)
+                    ? OrpheusAudioKey.Invalid
+                    : _profileState.Intent.BgmKey;
                 SuspendPersistentDirector(
                     ref _bgmDirector,
                     _bgmSourceOffset,
-                    _profileState.Intent.BgmKey);
+                    suspendBgmKey);
+                if (_bgmNaturalEndPending)
+                {
+                    _bgmNaturalEndPending = false;
+                    _bgmEnded = _profileState.Intent.BgmKey.IsValid &&
+                                _profileState.Intent.PlayBgmOnce;
+                }
                 if (!_profileState.Intent.ProfileAmbienceKey.IsValid)
                 {
                     CancelProfileAmbienceLoading();

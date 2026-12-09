@@ -1,7 +1,7 @@
 # API Reference
 
 This task-oriented reference covers the supported consumer owners in package
-`0.4.0`. The checked-in API baseline is the exhaustive signature contract.
+`0.5.0`. The checked-in API baseline is the exhaustive signature contract.
 All runtime calls are main-thread-only unless stated otherwise. Invalid calls
 reject deterministically and degrade to silence.
 
@@ -232,10 +232,20 @@ public OrpheusAudioProfileIntent(
     OrpheusBaseState baseState,
     OrpheusAudioKey bgmKey,
     OrpheusAudioKey profileAmbienceKey);
+
+public OrpheusAudioProfileIntent(
+    uint profileId,
+    OrpheusBaseState baseState,
+    OrpheusAudioKey bgmKey,
+    OrpheusAudioKey profileAmbienceKey,
+    bool playBgmOnce);
 ```
 
 `OrpheusBaseState.Invalid` is the default sentinel. Valid public Base State
-inputs are `Peace` and `Combat`.
+inputs are `Peace` and `Combat`. `PlayBgmOnce` defaults to `false` (looping) and
+can be set `true` to play the selected BGM track once to its natural end without
+restarting across suspension or recovery until the desired BGM changes or
+`PlayBgmOnce` switches back to `false`.
 
 ## User gain
 
@@ -395,6 +405,7 @@ PlaybackReady
 MenuOverlayEnabled
 PauseOverlayEnabled
 ConfigurationRecoveryPending
+BgmEnded
 ```
 
 Saturating counter fields:

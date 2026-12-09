@@ -74,6 +74,88 @@ namespace Orpheus.Audio.Core.Tests
         }
 
         [Test]
+        public void ApplyProfile_PlayBgmOnceDefaultsFalseAndFlipsCommitOnSameKey()
+        {
+            var catalog = CreateCatalog(
+                Entry(100, OrpheusPlaybackKind.Bgm, OrpheusCategory.Music, OrpheusLoadPolicy.PersistentStream, 0));
+            var defaultLoopIntent = new OrpheusAudioProfileIntent(
+                1,
+                OrpheusBaseState.Peace,
+                new OrpheusAudioKey(100),
+                OrpheusAudioKey.Invalid);
+            Assert.That(defaultLoopIntent.PlayBgmOnce, Is.False);
+
+            Assert.That(
+                OrpheusAudioProfilePolicy.TryApplyProfile(
+                    OrpheusAudioProfileState.Default,
+                    defaultLoopIntent,
+                    catalog,
+                    false,
+                    false,
+                    out var loopState),
+                Is.True);
+            Assert.That(loopState.Commit, Is.True);
+            Assert.That(loopState.State.Intent.PlayBgmOnce, Is.False);
+
+            var playOnceIntent = new OrpheusAudioProfileIntent(
+                1,
+                OrpheusBaseState.Peace,
+                new OrpheusAudioKey(100),
+                OrpheusAudioKey.Invalid,
+                playBgmOnce: true);
+            Assert.That(playOnceIntent.PlayBgmOnce, Is.True);
+
+            Assert.That(
+                OrpheusAudioProfilePolicy.TryApplyProfile(
+                    loopState.State,
+                    playOnceIntent,
+                    catalog,
+                    true,
+                    false,
+                    out var flippedToOnce),
+                Is.True);
+            Assert.That(flippedToOnce.Commit, Is.True);
+            Assert.That(flippedToOnce.RetryBgm, Is.False);
+            Assert.That(flippedToOnce.State.Intent.PlayBgmOnce, Is.True);
+
+            Assert.That(
+                OrpheusAudioProfilePolicy.TryApplyProfile(
+                    flippedToOnce.State,
+                    playOnceIntent,
+                    catalog,
+                    false,
+                    false,
+                    out var repeatedPlayOnce),
+                Is.True);
+            Assert.That(repeatedPlayOnce.Commit, Is.False);
+            Assert.That(repeatedPlayOnce.RetryBgm, Is.False);
+
+            Assert.That(
+                OrpheusAudioProfilePolicy.TryApplyProfile(
+                    flippedToOnce.State,
+                    playOnceIntent,
+                    catalog,
+                    true,
+                    false,
+                    out var retryPlayOnce),
+                Is.True);
+            Assert.That(retryPlayOnce.Commit, Is.False);
+            Assert.That(retryPlayOnce.RetryBgm, Is.True);
+
+            Assert.That(
+                OrpheusAudioProfilePolicy.TryApplyProfile(
+                    flippedToOnce.State,
+                    defaultLoopIntent,
+                    catalog,
+                    false,
+                    false,
+                    out var flippedBackToLoop),
+                Is.True);
+            Assert.That(flippedBackToLoop.Commit, Is.True);
+            Assert.That(flippedBackToLoop.State.Intent.PlayBgmOnce, Is.False);
+        }
+
+        [Test]
         public void ApplyProfile_DistinguishesCommitNoOpAndCoalescedRetryBits()
         {
             var catalog = CreateCatalog(
