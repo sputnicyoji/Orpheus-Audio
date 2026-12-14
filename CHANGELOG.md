@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.1] - 2026-12-14
+
+- A transient one-shot stopped by `StopAll` no longer counts toward its key's
+  polyphony while it fades through its `15 ms` declick
+  ([issue 24](https://github.com/sputnicyoji/Orpheus-Audio/issues/24)).
+  `StopAll` followed by `Play` or `PlayAt` of the same key, in the same frame or
+  during the declick, is no longer rejected as `polyphonyRejected` at
+  polyphony cap `1`, so a cap of `2` is no longer needed for stop-then-replay.
+  Cooldown and the other admission stages still apply. The stopped slot still occupies its Source, and in the 2D
+  bank its non-UI slot, until the declick ends, so the replay needs a free
+  legal slot or an ordinary steal victim. A slot fading because it was stolen
+  still counts for its key. Public API, serialized asset ABI and generated-key
+  shape are unchanged.
+
 ## [0.5.0] - 2026-12-09
 
 - Added `OrpheusAudioProfileIntent` 5-argument constructor and

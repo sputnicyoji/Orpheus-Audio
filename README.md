@@ -9,11 +9,11 @@ session ownership, and a pure C# policy core.
 | --- | --- |
 | Unity `2022.3.62f2c1` | Minimum; Windows Editor and Windows Standalone Supported |
 | Unity `6000.3.13f1` | Windows Editor automated compatibility verified |
-| Unity 6000 Windows Standalone | Not re-certified by `0.5.0` |
+| Unity 6000 Windows Standalone | Not re-certified by `0.5.1` |
 | Android | Experimental |
 | iOS, macOS, WebGL, other platforms | Runtime playback unsupported until verified (`StandaloneOSX` and `WebGL` Editor authoring/import targets enabled) |
 
-Package `0.5.0` declares Public Contract v1. It remains pre-`1.0`.
+Package `0.5.1` declares Public Contract v1. It remains pre-`1.0`.
 
 ## Install
 
@@ -26,7 +26,7 @@ system `PATH`.
 ```json
 {
   "dependencies": {
-    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.5.0"
+    "com.orpheus.audio": "https://github.com/sputnicyoji/Orpheus-Audio.git#v0.5.1"
   }
 }
 ```

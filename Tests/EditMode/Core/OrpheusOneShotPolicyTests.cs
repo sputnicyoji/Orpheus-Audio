@@ -126,6 +126,26 @@ namespace Orpheus.Audio.Core.Tests
         }
 
         [Test]
+        public void CountFutureKey_IgnoresStoppedTailsAndKeepsPendingFades()
+        {
+            var stopped = new OrpheusAudioKey(9);
+            var cancelled = new OrpheusAudioKey(10);
+            var pending = new OrpheusAudioKey(11);
+            var slots = new OrpheusOneShotSlot[3];
+            slots[0].Start(stopped, OrpheusCategory.SfxCombat, 100, 1f);
+            slots[0].BeginFadeOut();
+            slots[1].Start(cancelled, OrpheusCategory.SfxCombat, 100, 1f);
+            slots[1].ScheduleReplacement(stopped, OrpheusCategory.SfxCombat, 100);
+            slots[1].CancelPending();
+            slots[2].Start(cancelled, OrpheusCategory.SfxWorld, 100, 1f);
+            slots[2].ScheduleReplacement(pending, OrpheusCategory.SfxCombat, 100);
+
+            Assert.That(OrpheusOneShotPolicy.CountFutureKey(slots, stopped), Is.Zero);
+            Assert.That(OrpheusOneShotPolicy.CountFutureKey(slots, cancelled), Is.EqualTo(1));
+            Assert.That(OrpheusOneShotPolicy.CountFutureKey(slots, pending), Is.EqualTo(1));
+        }
+
+        [Test]
         public void FindSameKeyVictim_RequiresExactMinimumAgeAndUsesOldestThenLowestIndex()
         {
             var key = new OrpheusAudioKey(9);

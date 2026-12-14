@@ -359,7 +359,9 @@ namespace Orpheus.Audio.Core
             for (var slotIndex = 0; slotIndex < slots.Length; slotIndex++)
             {
                 var slot = slots[slotIndex];
-                if (slot.Key == key || slot.PendingKey == key)
+                // A stopped tail has no future: it keeps its physical slot but no key's occupancy.
+                var stoppedTail = slot.State == OrpheusOneShotSlotState.FadingOut && !slot.HasPending;
+                if ((!stoppedTail && slot.Key == key) || slot.PendingKey == key)
                 {
                     count++;
                 }
