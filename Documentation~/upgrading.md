@@ -34,6 +34,24 @@ Tests/Baselines/GeneratedKeys.v1.golden.cs.txt
 
 Do not rewrite package-owned serialized fields through reflection.
 
+## `0.5.0` to `0.5.1`
+
+`0.5.1` is a compatible fix release. No public member, serialized asset field
+or generated-key shape changes, and no asset migration or key regeneration is
+required.
+
+Behavior change to review:
+
+- A transient one-shot stopped by `StopAll` no longer counts toward its key's
+  polyphony while it fades through its `15 ms` declick. `StopAll` followed by
+  `Play` or `PlayAt` of the same key, in the same frame or during the declick,
+  is no longer rejected as `polyphonyRejected` at polyphony cap `1`. Cooldown
+  and the other admission stages still apply. The stopped Source, and in the
+  2D bank its non-UI slot, stay occupied until the declick ends, so the replay
+  still needs a free legal slot or an ordinary steal victim.
+- A Host that raised polyphony caps to `2` only to replay a key right after
+  `StopAll` can return them to `1`.
+
 ## `0.4.0` to `0.5.0`
 
 `0.5.0` is an additive minor release. Its API additions are:

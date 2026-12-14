@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "0.5.0",
-  "privateSourceCommit": "c9544623f3b5e46130c3bc0ff8fd2c99b43daa38",
-  "packageTreeSha256": "a3d1a1daa22666ba0148966a55cc8d118359949ef76e4bac5c225a87f1ece0e1"
+  "packageVersion": "0.5.1",
+  "privateSourceCommit": "147668dd2dfe5203074f19955ea101a31d8ef400",
+  "packageTreeSha256": "96c87b228f95cca6c90ba80f7aef2c56448220910a76a1d660cab3e02472b520"
 }
